@@ -2745,8 +2745,22 @@ function inferTabDestinoIA(acciones){
   return null;
 }
 
+// Se entra a estas desde otra pantalla, y atrás devuelve a la anterior. Las de la barra
+// de abajo no se acumulan.
+const ATRAS_SUBPANTALLAS = ['rutina','ia','config','admin'];
+let atrasPantallas = [];
+function atrasAnotarPantalla(destino){
+  if(!ATRAS_SUBPANTALLAS.includes(destino)){ atrasPantallas = []; return; }
+  const actual = document.querySelector('.scr.on')?.id.slice(4) || 'inicio';
+  if(destino === actual) return;
+  const i = atrasPantallas.findIndex(p => p.pantalla === destino);
+  if(i >= 0) atrasPantallas.length = i + 1;
+  else atrasPantallas.push({ pantalla:destino, volverA:actual });
+}
+
 function goTab(id){
   id = TAB_ALIAS[id] || id;
+  atrasAnotarPantalla(id);
   TABS.forEach(t=>{
     const scr = document.getElementById('scr-'+t);
     const btn = document.getElementById('tab-'+t);
@@ -6740,7 +6754,7 @@ async function tomarCompartido(){
 async function revisarContactoCompartido(){
   const marca = new URLSearchParams(location.search).get('compartido');
   if(!marca) return;
-  try { history.replaceState(null, '', location.pathname); } catch(e){}
+  try { history.replaceState(history.state, '', location.pathname); } catch(e){}
   await abrirContactos();
   abrirFormContacto();
   borrarRegistroContactos();
@@ -8129,7 +8143,15 @@ let currentProfile = null;
 
 // Pasar de la landing al formulario de login. sessionStorage evita
 // que reaparezca la landing si el usuario recarga en el login sin loguearse.
+let atrasDesdeBienvenida = false;
+function volverABienvenida(){
+  atrasDesdeBienvenida = false;
+  try { sessionStorage.removeItem('kontrol_skip_landing'); } catch(e){}
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('landing-screen').style.display = 'flex';
+}
 function enterApp() {
+  atrasDesdeBienvenida = true;
   const lnd = document.getElementById('landing-screen');
   if (lnd) lnd.style.display = 'none';
   document.getElementById('auth-screen').style.display = 'flex';
@@ -8260,6 +8282,7 @@ async function onLogin(user) {
   // Hasta que sync termine el usuario ve la K + "Cargando…" en lugar de pantallas vacías.
   const loadingEl = document.getElementById('loading-overlay');
   if (loadingEl) loadingEl.style.display = 'flex';
+  atrasDesdeBienvenida = false;
   document.getElementById('auth-screen').style.display = 'none';
   // Profile + sync arrancan en paralelo — el sync ya tiene currentUser asignado arriba.
   const profilePromise = supa.from('profiles').select('*').eq('id', user.id).single();
@@ -8359,6 +8382,115 @@ document.addEventListener('visibilitychange', refrescarAlVolver);
 window.addEventListener('focus', refrescarAlVolver);
 
 // ════════════════════════════════════════
+// BOTÓN ATRÁS DE ANDROID
+// ════════════════════════════════════════
+// Cada cosa abierta encima (ventana, pantalla completa, pantalla a la que se entró desde
+// otra) pone una entrada en el historial: atrás la quita y cierra la de más arriba en vez
+// de salir de la app. Se mira lo que está en pantalla, así que una ventana nueva con la
+// clase .modal-overlay queda cubierta sin hacer nada más.
+let atrasHondo = 0;          // entradas puestas encima de la base
+let atrasMoviendo = false;   // esperando el popstate de un history.go() propio
+let atrasPlegando = false;   // a punto de recargar: no poner más entradas
+let atrasVigia = null;
+let atrasCajaCerrando = false;
+
+// Cierres que hacen algo más que ocultar. Las demás ventanas usan hideModal.
+const ATRAS_CIERRES = {
+  'modal-confirm': () => _uiConfirmResolve(false),
+  'modal-prompt': () => _uiPromptResolve(false),
+  'modal-novedades': () => cerrarNovedades(),
+  'caja-ver': () => { cajaVerCerrar(); cajaActividad(); },
+  // Mientras se elige en los contactos del celular no se cierra, igual que con un toque fuera.
+  'modal-contacto-form': () => {
+    if(selectorPendiente) registrarPasoContacto('Botón atrás mientras se elegía (no se cerró)');
+    else hideModal('modal-contacto-form');
+  }
+};
+
+// Lo que hay abierto, de abajo hacia arriba, con la forma de cerrar cada cosa.
+function atrasCapas(){
+  const capas = [];
+  if(document.getElementById('auth-screen').style.display === 'flex'){
+    if(atrasDesdeBienvenida) capas.push(volverABienvenida);
+  } else {
+    atrasPantallas.forEach(p => capas.push(() => goTab(p.volverA)));
+    if(hj.actual === 'caja' && document.getElementById('scr-caja').classList.contains('on')){
+      if(cajaS.llave){
+        if(!atrasCajaCerrando) capas.push(() => {
+          atrasCajaCerrando = true;   // cerrar tarda: primero guarda lo pendiente
+          cajaCerrar().finally(() => { atrasCajaCerrando = false; atrasSincronizar(); });
+        });
+      } else if(cajaS.modo === 'olvido'){
+        capas.push(() => { cajaS.modo = 'pin'; cajaS.error = ''; cajaPintar(); });
+      }
+    }
+  }
+  // Las ventanas, en el orden en que se ven: primero por altura (z-index), luego por posición.
+  [...document.querySelectorAll('.modal-overlay:not(.hidden)')]
+    .map((el, i) => ({ id:el.id, i, z:Number(getComputedStyle(el).zIndex) || 0 }))
+    .sort((a, b) => a.z - b.z || a.i - b.i)
+    .forEach(v => capas.push(ATRAS_CIERRES[v.id] || (() => hideModal(v.id))));
+  return capas;
+}
+function atrasCerrarArriba(){ atrasCapas().pop()?.(); }
+
+// Deja el historial con tantas entradas como cosas haya abiertas.
+function atrasSincronizar(){
+  if(atrasMoviendo || atrasPlegando) return;
+  const n = atrasCapas().length;
+  // Chrome ignora lo que se anota antes del primer toque. Para lo que sale solo (Novedades)
+  // se usa CloseWatcher, donde exista, hasta que el usuario toque algo.
+  if(navigator.userActivation && !navigator.userActivation.hasBeenActive){
+    if(n && !atrasVigia && window.CloseWatcher){
+      atrasVigia = new CloseWatcher();
+      atrasVigia.onclose = () => { atrasVigia = null; atrasCerrarArriba(); atrasSincronizar(); };
+    } else if(!n && atrasVigia){ atrasVigia.destroy(); atrasVigia = null; }
+    return;
+  }
+  if(atrasVigia){ atrasVigia.destroy(); atrasVigia = null; }
+  if(n > atrasHondo){
+    while(atrasHondo < n) history.pushState({ kAtras: ++atrasHondo }, '');
+  } else if(n < atrasHondo){
+    // Se cerró con un botón de la app: se retiran las entradas que sobran.
+    atrasMoviendo = true;
+    history.go(n - atrasHondo);
+  }
+}
+
+window.addEventListener('popstate', e => {
+  const destino = e.state?.kAtras || 0;
+  const quitadas = atrasHondo - destino;
+  atrasHondo = destino;
+  if(atrasMoviendo){ atrasMoviendo = false; return atrasSincronizar(); }
+  // Botón atrás: se cierra una cosa por cada entrada que se quitó.
+  for(let i = 0; i < quitadas && atrasCapas().length > destino; i++) atrasCerrarArriba();
+  atrasSincronizar();
+});
+
+// Antes de recargar por una actualización se vuelve a la entrada base.
+function atrasPlegar(){
+  atrasPlegando = true;
+  if(!atrasHondo) return Promise.resolve();
+  return new Promise(listo => {
+    window.addEventListener('popstate', () => listo(), { once:true });
+    setTimeout(listo, 1000);
+    history.go(-atrasHondo);
+  });
+}
+
+(function atrasIniciar(){
+  // La página se recargó con algo abierto: esas entradas ya no sirven.
+  if(history.state?.kAtras > 0) history.go(-history.state.kAtras);
+  const mirar = new MutationObserver(atrasSincronizar);
+  document.querySelectorAll('.modal-overlay, .scr, #cj-ingresos').forEach(el => mirar.observe(el, { attributes:true, attributeFilter:['class'] }));
+  mirar.observe(document.getElementById('auth-screen'), { attributes:true, attributeFilter:['style'] });
+  mirar.observe(document.getElementById('hj-caja'), { attributes:true, attributeFilter:['class'], childList:true });
+  // Con el primer toque se anota lo que ya estaba abierto.
+  ['click','keydown'].forEach(ev => document.addEventListener(ev, () => setTimeout(atrasSincronizar, 0)));
+  atrasSincronizar();
+})();
+
+// ════════════════════════════════════════
 // ACTUALIZACIÓN AUTOMÁTICA
 // ════════════════════════════════════════
 // El deploy escribe aquí la versión de esta página y publica la vigente en /version.json
@@ -8433,6 +8565,7 @@ async function intentarActualizar(){
       }
     }
   }catch(e){ console.warn('[actualizar]', e.message); }
+  await atrasPlegar();
   location.reload();
 }
 
