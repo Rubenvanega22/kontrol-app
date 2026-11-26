@@ -687,6 +687,25 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-paso button{width:46px;height:46px;border-radius:12px;font-size:22px;color:#fff;}
 .ru-paso b{min-width:28px;text-align:center;font-size:22px;}
 .ru-previa{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(139,92,246,0.16);font-size:14px;line-height:1.45;color:#E4DAFF;}
+.ru-grupo{margin-top:8px;padding:10px 8px 4px 10px;border-radius:13px;background:var(--card2);border:1px solid var(--bd);}
+.ru-grupo-h{display:flex;align-items:center;gap:10px;padding-bottom:4px;}
+.ru-toma{display:flex;align-items:center;gap:10px;min-height:58px;padding:6px 0 6px 50px;border-top:1px solid var(--bd);}
+.ru-toma-hora{display:block;font-size:15.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;}
+.ru-varias{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;margin-bottom:12px;}
+.ru-varias .form-label{margin:0;font-size:15px;color:#fff;}
+.ru-varias .toggle{padding:0;}
+.ru-veces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+.ru-veces button{height:44px;border:1px solid var(--lin2);border-radius:11px;background:var(--card2);color:var(--t2);font-size:16px;font-weight:700;cursor:pointer;}
+.ru-veces button[aria-pressed="true"]{background:var(--mor);border-color:var(--mor);color:#fff;}
+.ru-atajo{margin-top:12px;padding:10px;border:1px dashed var(--lin2);border-radius:12px;}
+.ru-atajo-t{font-size:13.5px;font-weight:600;color:#DCE5F4;margin-bottom:8px;}
+.ru-atajo-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px;}
+.ru-atajo .form-inp{display:block;min-width:0;padding:8px 10px;}
+.ru-atajo label{font-size:13px;color:var(--t3);}
+.ru-atajo .b-sec{width:100%;}
+.ru-toma-fila{display:grid;grid-template-columns:46px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:600;color:#DCE5F4;}
+.ru-toma-fila .form-inp{display:block;min-width:0;padding:8px 6px;}
+.ru-toma-cab{margin-top:12px;font-size:12.5px;color:var(--t3);}
 .ru-form-acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
 .ru-form-acc .ru-borrar{color:#FF9CA1;border-color:rgba(239,96,103,0.6);}
 @media (min-width:800px){
@@ -1836,12 +1855,27 @@ select.form-inp option{background:var(--card2);}
     <div class="modal-hdr"><span class="modal-ttl" id="ru-form-ttl">Programar rutina</span><button type="button" class="modal-close" onclick="hideModal('modal-rutina')" aria-label="Cerrar">✕</button></div>
     <div class="form-group"><label class="form-label" for="ru-nombre">Nombre</label><input class="form-inp" id="ru-nombre" maxlength="60" placeholder="Ej: Gimnasio" oninput="cambiarRutinaForm()"/></div>
     <div class="form-group"><span class="form-label">Ícono</span><div class="ru-iconos" id="ru-iconos"></div></div>
-    <div class="form-group">
+    <div class="form-group" id="ru-una">
       <div class="ru-horas">
         <div><label class="form-label" for="ru-hora">Hora de la rutina</label><input class="form-inp" type="time" id="ru-hora" oninput="cambiarRutinaForm('hora')"/></div>
         <div><label class="form-label" for="ru-aviso">Hora del aviso</label><input class="form-inp" type="time" id="ru-aviso" oninput="cambiarRutinaForm('aviso')"/></div>
       </div>
       <div class="ru-ayuda">El aviso queda a la misma hora, salvo que lo cambies.</div>
+    </div>
+    <div class="ru-varias"><span class="form-label" id="ru-varias-lbl">Varias veces al día</span><button type="button" class="toggle" id="ru-varias" role="switch" aria-checked="false" aria-labelledby="ru-varias-lbl" onclick="alternarVarias()"><span class="toggle-thumb"></span></button></div>
+    <div class="form-group" id="ru-varias-panel" style="display:none">
+      <span class="form-label">Cuántas veces</span>
+      <div class="ru-veces" id="ru-veces"></div>
+      <div class="ru-atajo">
+        <div class="ru-atajo-t">Atajo: cada cierto número de horas</div>
+        <div class="ru-atajo-f">
+          <label>Cada<select class="form-inp" id="ru-cada-h"><option value="4">4 horas</option><option value="5">5 horas</option><option value="6">6 horas</option><option value="7">7 horas</option><option value="8">8 horas</option><option value="9">9 horas</option><option value="10">10 horas</option><option value="11">11 horas</option><option value="12">12 horas</option></select></label>
+          <label>Desde<input class="form-inp" type="time" id="ru-desde"/></label>
+        </div>
+        <button type="button" class="b-sec" onclick="calcularTomas()">Calcular las horas</button>
+      </div>
+      <div id="ru-tomas"></div>
+      <div class="ru-ayuda">Puedes cambiar cualquier hora. El aviso queda a la misma, salvo que lo cambies.</div>
     </div>
     <div class="form-group"><span class="form-label">Repetición</span><div class="ru-rep" id="ru-rep"></div><div id="ru-rep-extra"></div></div>
     <div class="form-group"><label class="form-label" for="ru-inicio">Fecha de inicio</label><input class="form-inp" type="date" id="ru-inicio" oninput="cambiarRutinaForm()"/></div>
@@ -6610,9 +6644,14 @@ function ruRepTexto(r){
   return 'Todos los días';
 }
 const ruRutina = id => RU.rutinas.find(r => r.id === id);
+// Las veces de una rutina (una sola, o las de "varias veces al día").
+const ruTomas = r => (r.horas || [r.hora]).map((h, i) => ({ rutina_id: r.id, toma: i+1, hora: h, hora_aviso: (r.avisos || [r.hora_aviso])[i], estado: null }));
+// Las filas de un día, juntas por rutina y en orden de la primera hora de cada una.
 function ruFilas(fecha){
-  return RU.filas.filter(f => f.fecha === fecha && ruRutina(f.rutina_id))
-    .sort((a,b) => ruRutina(a.rutina_id).hora.localeCompare(ruRutina(b.rutina_id).hora));
+  const filas = RU.filas.filter(f => f.fecha === fecha && ruRutina(f.rutina_id));
+  const primera = {};
+  for(const f of filas) if(!primera[f.rutina_id] || f.hora < primera[f.rutina_id]) primera[f.rutina_id] = f.hora;
+  return filas.sort((a,b) => primera[a.rutina_id].localeCompare(primera[b.rutina_id]) || a.rutina_id - b.rutina_id || a.toma - b.toma);
 }
 function ruEstadoDia(fecha, hoy){
   if(fecha > hoy) return 'f';
@@ -6628,9 +6667,9 @@ function ruEstadoDia(fecha, hoy){
 async function ruLeerFilas(uid, desde, hasta){
   const todo = [];
   for(let i = 0; ; i += 1000){
-    const { data, error } = await supa.from('rutina_dias').select('rutina_id, fecha, estado')
+    const { data, error } = await supa.from('rutina_dias').select('rutina_id, fecha, toma, hora, hora_aviso, estado')
       .eq('user_id', uid).gte('fecha', desde).lte('fecha', hasta)
-      .order('fecha').order('rutina_id').range(i, i+999);
+      .order('fecha').order('rutina_id').order('toma').range(i, i+999);
     if(error) throw error;
     todo.push(...(data||[]));
     if((data||[]).length < 1000) return todo;
@@ -6653,7 +6692,7 @@ async function cargarRutinas(){
     if(rutinas.error) throw rutinas.error;
     if(racha.error) throw racha.error;
     if(turno !== RU.turno) return;
-    const porClave = new Map([...delMes, ...recientes].map(f => [f.rutina_id+'|'+f.fecha, f]));
+    const porClave = new Map([...delMes, ...recientes].map(f => [f.rutina_id+'|'+f.fecha+'|'+f.toma, f]));
     Object.assign(RU, { cargado:true, fallo:false, mes, rutinas: rutinas.data || [], filas: [...porClave.values()], racha: Number(racha.data) || 0 });
   } catch(e){
     console.warn('[rutinas]', e?.message);
@@ -6743,31 +6782,51 @@ function ruPintarDia(hoy){
   const d = RU.sel, esHoy = d === hoy, futuro = d > hoy;
   const corregible = !futuro && d >= ruSumar(hoy, -RU_DIAS_CORREGIR);
   const lista = futuro
-    ? RU.rutinas.filter(r => ruToca(r, d)).map(r => ({ rutina_id: r.id, estado: null }))
+    ? RU.rutinas.filter(r => ruToca(r, d)).flatMap(ruTomas)
     : ruFilas(d);
-  const fila = f => {
-    const r = ruRutina(f.rutina_id), hecha = f.estado === 'hecha';
-    let sub = fmtHora(r.hora), der;
-    if(esHoy){
-      sub += hecha ? ' · Hecha' : f.estado === 'no' ? ' · No lo hiciste' : f.estado === 'luego' ? ' · Más tarde'
-        : ruHM(r.hora_aviso) !== ruHM(r.hora) ? ` · Aviso ${fmtHora(r.hora_aviso)}` : ' · Sin marcar';
-      if(r.nota) sub += ' · ' + escAttr(r.nota);
-    } else if(corregible) sub += hecha ? ' · Hecha' : ' · No lo hiciste';
-    if(futuro) der = '<span class="ru-pill">Programada</span>';
-    else if(corregible){
-      const noHecha = esHoy ? f.estado === 'no' : !hecha;
-      der = `<button type="button" class="ru-marca si" onclick="marcarRutina(${r.id},'hecha')" aria-pressed="${hecha}" aria-label="Hice ${escAttr(r.nombre)}">${ruIco('i-ok')}</button><button type="button" class="ru-marca no" onclick="marcarRutina(${r.id},'no')" aria-pressed="${noHecha}" aria-label="No hice ${escAttr(r.nombre)}">${ruIco('i-x')}</button>`;
-    } else der = hecha ? `<span class="ru-pill si">${ruIco('i-ok')}Hecha</span>` : '<span class="ru-pill no">No lo hiciste</span>';
-    return `<div class="ru-f"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${sub}</span></div>${der}</div>`;
+  const estado = f => {
+    if(futuro) return '';
+    if(f.estado === 'hecha') return 'Hecha';
+    if(!esHoy) return 'No lo hiciste';
+    if(f.estado === 'no') return 'No lo hiciste';
+    if(f.estado === 'luego') return 'Más tarde';
+    return ruHM(f.hora_aviso) !== ruHM(f.hora) ? `Aviso ${fmtHora(f.hora_aviso)}` : 'Sin marcar';
   };
+  const acciones = (r, f) => {
+    const hecha = f.estado === 'hecha';
+    if(futuro) return '<span class="ru-pill">Programada</span>';
+    if(!corregible) return hecha ? `<span class="ru-pill si">${ruIco('i-ok')}Hecha</span>` : '<span class="ru-pill no">No lo hiciste</span>';
+    const noHecha = esHoy ? f.estado === 'no' : !hecha;
+    const cual = `${escAttr(r.nombre)} de las ${fmtHora(f.hora)}`;
+    return `<button type="button" class="ru-marca si" onclick="marcarRutina(${r.id},${f.toma},'hecha')" aria-pressed="${hecha}" aria-label="Hice ${cual}">${ruIco('i-ok')}</button><button type="button" class="ru-marca no" onclick="marcarRutina(${r.id},${f.toma},'no')" aria-pressed="${noHecha}" aria-label="No hice ${cual}">${ruIco('i-x')}</button>`;
+  };
+  // En días ya cerrados el estado lo dice la etiqueta de la derecha.
+  const conEstado = esHoy || corregible;
+  const grupos = new Map();
+  for(const f of lista){
+    if(!grupos.has(f.rutina_id)) grupos.set(f.rutina_id, []);
+    grupos.get(f.rutina_id).push(f);
+  }
+  const html = [...grupos].map(([id, filas]) => {
+    const r = ruRutina(id), nota = esHoy && r.nota ? escAttr(r.nota) : '';
+    if(filas.length === 1){
+      const f = filas[0];
+      const sub = [fmtHora(f.hora), conEstado ? estado(f) : '', nota].filter(Boolean).join(' · ');
+      return `<div class="ru-f"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${sub}</span></div>${acciones(r, f)}</div>`;
+    }
+    const hechas = filas.filter(f => f.estado === 'hecha').length;
+    const cuenta = futuro ? `${filas.length} veces` : `${hechas} de ${filas.length}`;
+    return `<div class="ru-grupo"><div class="ru-grupo-h"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)} · ${cuenta}</span>${nota?`<span class="ru-s">${nota}</span>`:''}</div></div>` +
+      filas.map(f => `<div class="ru-toma"><div class="ru-i"><span class="ru-toma-hora">${fmtHora(f.hora)}</span>${conEstado?`<span class="ru-s">${estado(f)}</span>`:''}</div>${acciones(r, f)}</div>`).join('') + '</div>';
+  }).join('');
   const guia = esHoy ? 'Marca con un toque' : futuro ? '' : corregible ? 'Puedes corregirlo' : 'Solo consulta';
   document.getElementById('ru-dia').innerHTML = `<div class="dia-h"><b>${esHoy?'Hoy':ruLargo(d)}</b><span class="ru-ayuda">${lista.length?guia:''}</span></div>` +
-    (lista.length ? lista.map(fila).join('') : `<div class="ru-vacio">${futuro?'No hay rutinas programadas ese día.':esHoy?'Hoy no tienes rutinas.':'No tenías rutinas este día.'}</div>`);
+    (lista.length ? html : `<div class="ru-vacio">${futuro?'No hay rutinas programadas ese día.':esHoy?'Hoy no tienes rutinas.':'No tenías rutinas este día.'}</div>`);
 }
 
-async function marcarRutina(id, valor){
+async function marcarRutina(id, toma, valor){
   const fecha = RU.sel;
-  const f = RU.filas.find(x => x.rutina_id === id && x.fecha === fecha);
+  const f = RU.filas.find(x => x.rutina_id === id && x.fecha === fecha && x.toma === toma);
   if(!f || !currentUser) return;
   const antes = f.estado, nuevo = antes === valor ? null : valor;
   f.estado = nuevo;
@@ -6775,7 +6834,7 @@ async function marcarRutina(id, valor){
   pintarRutinaInicio(); pintarPantallaRutina();
   const { data, error } = await supa.from('rutina_dias')
     .update({ estado: nuevo, marcado_at: new Date().toISOString(), preguntar_at: null })
-    .eq('rutina_id', id).eq('fecha', fecha).eq('user_id', currentUser.id).select('rutina_id');
+    .eq('rutina_id', id).eq('fecha', fecha).eq('toma', toma).eq('user_id', currentUser.id).select('rutina_id');
   if(error || !data?.length){
     f.estado = antes;
     toast('No se pudo guardar. Intenta de nuevo.', 'var(--red)');
@@ -6801,14 +6860,14 @@ function ruPintarResumen(hoy){
     return `<div class="ru-barra" title="${escAttr(r.nombre)}: ${h} de ${p} (${pc} %)"><div class="ru-barra-t">${ruIcoDe(r)}<span class="ru-barra-n">${escAttr(r.nombre)}</span><span class="ru-barra-v"><b>${h} de ${p}</b> · ${pc} %</span></div><div class="ru-pista" aria-hidden="true"><i class="${color}" style="width:${pc}%"></i></div></div>`;
   }).join('');
   document.getElementById('ru-res').innerHTML = `<div class="ru-sec">Resumen de ${RU_MESES[Number(RU.mes.slice(5))-1].toLowerCase()}</div>` + (P
-    ? `<div class="ru-total"><b>${H} de ${P}</b><span>hechas · ${Math.round(H*100/P)} % del mes</span></div>${filas}<p class="ru-nota">Cuenta solo los días en que cada rutina estaba programada. Las de hoy entran cuando las marcas. Verde: 80 % o más. Amarillo: 50 a 79 %. Rojo: menos de 50 %.</p>`
+    ? `<div class="ru-total"><b>${H} de ${P}</b><span>hechas · ${Math.round(H*100/P)} % del mes</span></div>${filas}<p class="ru-nota">Cuenta cada vez que una rutina estaba programada. Las de hoy entran cuando las marcas. Verde: 80 % o más. Amarillo: 50 a 79 %. Rojo: menos de 50 %.</p>`
     : '<div class="ru-vacio">Todavía no hay días para contar en este mes.</div>');
 }
 
 function ruPintarMias(){
   const l = RU.rutinas.filter(r => !r.borrada);
   document.getElementById('ru-mias').innerHTML = '<div class="ru-sec">Mis rutinas</div>' + (l.length ? l.map(r =>
-    `<div class="ru-f${r.pausada?' pausada':''}"><button type="button" class="ru-edit" onclick="abrirRutinaForm(${r.id})" aria-label="Editar ${escAttr(r.nombre)}"><span class="ru-ic">${ruIcoDe(r)}</span><span class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${r.pausada?'En pausa':`${fmtHora(r.hora)} · ${ruRepTexto(r)}`}</span></span></button><button type="button" class="ru-marca" onclick="pausarRutina(${r.id})" aria-label="${r.pausada?'Reanudar':'Pausar'} ${escAttr(r.nombre)}">${ruIco(r.pausada?'i-play':'i-pausa')}</button></div>`
+    `<div class="ru-f${r.pausada?' pausada':''}"><button type="button" class="ru-edit" onclick="abrirRutinaForm(${r.id})" aria-label="Editar ${escAttr(r.nombre)}"><span class="ru-ic">${ruIcoDe(r)}</span><span class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${r.pausada?'En pausa':`${ruTomas(r).map(t => fmtHora(t.hora)).join(', ')} · ${ruRepTexto(r)}`}</span></span></button><button type="button" class="ru-marca" onclick="pausarRutina(${r.id})" aria-label="${r.pausada?'Reanudar':'Pausar'} ${escAttr(r.nombre)}">${ruIco(r.pausada?'i-play':'i-pausa')}</button></div>`
   ).join('') : '<div class="ru-vacio">No tienes rutinas activas.</div>');
 }
 
@@ -6825,6 +6884,10 @@ function abrirRutinaForm(id){
   poner('ru-aviso', r ? ruHM(r.hora_aviso) : '08:00');
   poner('ru-inicio', r ? r.fecha_inicio : hoy);
   poner('ru-nota', r?.nota || '');
+  ruForm.varias = !!r?.horas;
+  ruForm.tomas = r?.horas ? ruTomas(r).map(t => ({ hora: ruHM(t.hora), aviso: ruHM(t.hora_aviso), propio: ruHM(t.hora_aviso) !== ruHM(t.hora) })) : [];
+  poner('ru-cada-h', '8');
+  poner('ru-desde', r ? ruHM(r.hora) : '06:00');
   const inicio = document.getElementById('ru-inicio');
   inicio.disabled = ruForm.inicioFijo;
   inicio.min = ruForm.inicioFijo ? '' : hoy;
@@ -6837,7 +6900,84 @@ function abrirRutinaForm(id){
   showModal('modal-rutina');
   document.querySelector('#modal-rutina .modal').scrollTop = 0;
 }
+// ── Varias veces al día (2 a 6) ──
+const ruMin = h => { const [a, b] = h.split(':').map(Number); return a*60 + b; };
+const ruDeMin = n => { const x = ((n % 1440) + 1440) % 1440; return `${String(Math.floor(x/60)).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`; };
+const ruToma = hora => ({ hora, aviso: hora, propio: false });
+// Lo que se va a guardar: la lista de veces o la única hora.
+function ruTomasForm(){
+  if(ruForm.varias) return ruForm.tomas.map(t => ({ hora: t.hora, aviso: t.aviso || t.hora }));
+  const hora = document.getElementById('ru-hora').value;
+  return [{ hora, aviso: document.getElementById('ru-aviso').value || hora }];
+}
+function alternarVarias(){
+  const hora = document.getElementById('ru-hora'), aviso = document.getElementById('ru-aviso');
+  ruForm.varias = !ruForm.varias;
+  if(ruForm.varias){
+    // La primera vez es la hora que ya estaba puesta; la segunda, 12 horas después.
+    const h = hora.value || '08:00';
+    const primera = { hora: h, aviso: aviso.value || h, propio: !!aviso.value && aviso.value !== h };
+    ruForm.tomas = ruForm.tomas.length > 1 ? [primera, ...ruForm.tomas.slice(1)] : [primera, ruToma(ruDeMin(ruMin(h) + 720))];
+    document.getElementById('ru-desde').value = h;
+  } else if(ruForm.tomas.length){
+    const t = ruForm.tomas[0];
+    hora.value = t.hora; aviso.value = t.aviso || t.hora; ruForm.avisoPropio = t.propio;
+  }
+  pintarVarias(); ruPintarPrevia();
+}
+// Hora propuesta para una vez nueva: en la mitad del hueco más grande del día (hasta las
+// 10 p. m.), para no mandarla a la madrugada.
+function ruHoraNueva(tomas){
+  const m = tomas.map(t => ruMin(t.hora || '08:00')).sort((a,b) => a-b);
+  const huecos = m.slice(1).map((x, i) => ({ largo: x - m[i], en: Math.round((x + m[i]) / 60) * 30 }));
+  if(m[m.length-1] < 1320) huecos.push({ largo: 1320 - m[m.length-1], en: 1320 });
+  const libre = huecos.sort((a,b) => b.largo - a.largo).find(h => !m.includes(h.en));
+  if(libre) return ruDeMin(libre.en);
+  let x = m[m.length-1];
+  do { x += 60; } while(m.includes(x % 1440));
+  return ruDeMin(x);
+}
+function cambiarVeces(n){
+  let l = ruForm.tomas.slice(0, n);
+  while(l.length < n) l = [...l, ruToma(ruHoraNueva(l))].sort((a,b) => (a.hora||'').localeCompare(b.hora||''));
+  ruForm.tomas = l;
+  pintarVarias(); ruPintarPrevia();
+}
+// "Cada 8 horas desde las 6 a. m." → 6 a. m., 2 p. m. y 10 p. m., en orden del día.
+function calcularTomas(){
+  const desde = document.getElementById('ru-desde').value;
+  const cada = Number(document.getElementById('ru-cada-h').value);
+  if(!desde){ toast('Escoge desde qué hora','var(--red)'); return; }
+  const horas = Array.from({ length: Math.floor(24/cada) }, (_, i) => ruDeMin(ruMin(desde) + i*cada*60)).sort();
+  ruForm.tomas = horas.map(ruToma);
+  pintarVarias(); ruPintarPrevia();
+}
+function cambiarToma(i, campo){
+  const t = ruForm.tomas[i];
+  const hora = document.getElementById('ru-th-'+i), aviso = document.getElementById('ru-ta-'+i);
+  if(campo === 'hora'){
+    t.hora = hora.value;
+    if(!t.propio && hora.value){ t.aviso = hora.value; aviso.value = hora.value; }
+  } else {
+    t.aviso = aviso.value;
+    t.propio = !!aviso.value && aviso.value !== t.hora;
+  }
+  ruPintarPrevia();
+}
+function pintarVarias(){
+  const on = ruForm.varias;
+  const boton = document.getElementById('ru-varias');
+  boton.classList.toggle('on', on);
+  boton.setAttribute('aria-checked', on);
+  document.getElementById('ru-una').style.display = on ? 'none' : '';
+  document.getElementById('ru-varias-panel').style.display = on ? '' : 'none';
+  if(!on) return;
+  document.getElementById('ru-veces').innerHTML = [2,3,4,5,6].map(n => `<button type="button" onclick="cambiarVeces(${n})" aria-pressed="${ruForm.tomas.length===n}" aria-label="${n} veces">${n}</button>`).join('');
+  document.getElementById('ru-tomas').innerHTML = '<div class="ru-toma-fila ru-toma-cab"><span></span><span>Hora</span><span>Aviso</span></div>' +
+    ruForm.tomas.map((t, i) => `<div class="ru-toma-fila"><span>Vez ${i+1}</span><input class="form-inp" type="time" id="ru-th-${i}" value="${t.hora}" aria-label="Hora de la vez ${i+1}" oninput="cambiarToma(${i},'hora')"/><input class="form-inp" type="time" id="ru-ta-${i}" value="${t.aviso}" aria-label="Aviso de la vez ${i+1}" oninput="cambiarToma(${i},'aviso')"/></div>`).join('');
+}
 function pintarRutinaForm(){
+  pintarVarias();
   document.getElementById('ru-iconos').innerHTML = Object.entries(RU_ICONOS).map(([k, t]) =>
     `<button type="button" onclick="ruForm.icono='${k}';pintarRutinaForm()" aria-pressed="${ruForm.icono===k}" aria-label="${t}">${ruIco('r-'+k)}</button>`).join('');
   document.getElementById('ru-rep').innerHTML = [['diaria','Todos los días'],['lv','Lunes a viernes'],['dias','Días que yo escoja'],['cada','Cada N días']].map(([k, t]) =>
@@ -6859,23 +6999,31 @@ function cambiarRutinaForm(campo){
 function ruPintarPrevia(){
   const hoy = hoyColombia();
   const inicio = document.getElementById('ru-inicio').value || hoy;
-  const aviso = document.getElementById('ru-aviso').value || document.getElementById('ru-hora').value;
+  const avisos = ruTomasForm().filter(t => t.aviso).sort((a,b) => a.hora.localeCompare(b.hora)).map(t => t.aviso);
   const rep = ruRepTexto(ruForm);
   const desde = ruForm.inicioFijo ? '' : inicio === hoy ? ', desde hoy' : `, desde el ${ruLargo(inicio).toLowerCase()}`;
-  let t = aviso ? `${rep}${desde}. Te escribo por WhatsApp a las ${fmtHora(aviso)}` : 'Escoge la hora.';
+  const horas = avisos.map(fmtHora);
+  const lista = horas.length < 2 ? horas.join('') : `${horas.slice(0,-1).join(', ')} y ${horas[horas.length-1]}`;
+  let t = avisos.length ? `${rep}${desde}. Te escribo por WhatsApp a las ${lista}` : 'Escoge la hora.';
   const hoyToca = ruToca({ ...ruForm, fecha_inicio: inicio, base: ruForm.id ? ruRutina(ruForm.id)?.base : inicio, borrada:false }, hoy);
-  if(aviso && hoyToca && aviso < ruAhoraHM()) t += ' Esa hora ya pasó hoy: hoy no sale aviso.';
+  const ahora = ruAhoraHM();
+  if(hoyToca && avisos.some(a => a < ahora)){
+    t += ruForm.varias ? ' Las de hoy que ya pasaron no tendrán aviso.' : ' Esa hora ya pasó hoy: hoy no sale aviso.';
+  }
   document.getElementById('ru-previa').textContent = t;
 }
 async function guardarRutina(){
   if(!ruForm || !currentUser) return;
   const val = id => document.getElementById(id).value.trim();
-  const nombre = val('ru-nombre'), hora = val('ru-hora');
+  const nombre = val('ru-nombre');
   if(!nombre){ toast('Escribe el nombre de la rutina','var(--red)'); document.getElementById('ru-nombre').focus(); return; }
-  if(!hora){ toast('Escoge la hora de la rutina','var(--red)'); return; }
+  const tomas = ruTomasForm().sort((a,b) => a.hora.localeCompare(b.hora));
+  if(tomas.some(t => !t.hora)){ toast(ruForm.varias ? 'Escoge la hora de cada vez' : 'Escoge la hora de la rutina','var(--red)'); return; }
+  if(new Set(tomas.map(t => t.hora)).size < tomas.length){ toast('Hay dos veces a la misma hora','var(--red)'); return; }
   if(ruForm.repeticion === 'dias' && !ruForm.dias.length){ toast('Escoge al menos un día','var(--red)'); return; }
   const datos = {
-    nombre, icono: ruForm.icono, hora, hora_aviso: val('ru-aviso') || hora, repeticion: ruForm.repeticion,
+    nombre, icono: ruForm.icono, hora: tomas[0].hora, hora_aviso: tomas[0].aviso, repeticion: ruForm.repeticion,
+    horas: ruForm.varias ? tomas.map(t => t.hora) : null, avisos: ruForm.varias ? tomas.map(t => t.aviso) : null,
     dias: ruForm.repeticion === 'dias' ? [...ruForm.dias].sort() : [], cada: ruForm.cada, nota: val('ru-nota') || null
   };
   if(!ruForm.inicioFijo){

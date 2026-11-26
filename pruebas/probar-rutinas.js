@@ -52,6 +52,11 @@ function consulta(tabla) {
     eq(c, v) { filtros.push(f => f[c] === v); return q; },
     is(c, v) { filtros.push(f => (f[c] ?? null) === v); return q; },
     in(c, v) { filtros.push(f => v.includes(f[c])); return q; },
+    lt(c, v) { filtros.push(f => String(f[c]) < v); return q; },
+    or(cond) {
+      assert.strictEqual(cond, 'estado.is.null,estado.eq.luego');
+      filtros.push(f => !f.estado || f.estado === 'luego'); return q;
+    },
     order() { return q; },
     range() { return q; },
     then(ok, mal) { return Promise.resolve(ejecutar()).then(ok, mal); }
@@ -81,14 +86,15 @@ function sembrar(rutinas, dia = '2026-11-26') {
   tablas.profiles.push({ id: U, telefono: TEL });
   for (const r of rutinas) {
     const id = siguienteId++;
+    const horas = r.horas || [r.hora];
     tablas.rutinas.push({
-      id, user_id: U, nombre: r.nombre, hora: r.hora, hora_aviso: r.aviso || r.hora,
+      id, user_id: U, nombre: r.nombre, hora: horas[0], hora_aviso: r.aviso || horas[0],
       aviso_desde: r.desde || '2026-11-01T00:00:00-05:00', borrada: false
     });
-    tablas.rutina_dias.push({
-      rutina_id: id, user_id: U, fecha: dia, estado: null, avisado_hora: null, avisado_at: null,
-      preguntar_at: null, resumen_at: null, ...(r.fila || {})
-    });
+    horas.forEach((hora, i) => tablas.rutina_dias.push({
+      rutina_id: id, user_id: U, fecha: dia, toma: i + 1, hora, hora_aviso: r.horas ? hora : r.aviso || hora,
+      estado: null, avisado_hora: null, avisado_at: null, preguntar_at: null, resumen_at: null, ...(r.fila || {})
+    }));
   }
 }
 const fila = nombre => tablas.rutina_dias.find(f => f.rutina_id === tablas.rutinas.find(r => r.nombre === nombre).id);
@@ -310,6 +316,133 @@ const responder = texto => F.responderRutina(U, TEL, texto, estado(), deps);
     for (const t of ['agéndame odontólogo el 2', 'cuánto gasté hoy', 'no me acuerdo de la cita', 'listo']) {
       assert.strictEqual(await responder(t), null, t);
     }
+  });
+
+  console.log('\n5. Varias veces al día');
+  const frases = [
+    ['agrégame la rutina minoxidil a las 8 am y 8 pm todos los días', 'Minoxidil', ['08:00', '20:00']],
+    ['agrégame la rutina minoxidil cada 8 horas desde las 6 am', 'Minoxidil', ['06:00', '14:00', '22:00']],
+    ['agrégame la rutina minoxidil a las 8 y 8 pm', 'Minoxidil', ['08:00', '20:00']],
+    ['agrégame la rutina agua a las 8, 2 y 10 todos los días', 'Agua', ['08:00', '14:00', '22:00']],
+    ['agrégame la rutina agua a las 6 am, a las 2 pm y a las 10 pm de lunes a viernes', 'Agua', ['06:00', '14:00', '22:00']],
+    ['agrégame la rutina pastillas a las 8 de la mañana y a las 8 de la noche', 'Pastillas', ['08:00', '20:00']],
+    ['agrégame la rutina pastillas cada ocho horas empezando a las 6', 'Pastillas', ['06:00', '14:00', '22:00']],
+    ['agrégame la rutina gotas cada 6 horas desde las 6 de la tarde', 'Gotas', ['00:00', '06:00', '12:00', '18:00']],
+    ['agrégame la rutina minoxidil dos veces al día a las 8 am y 8 pm', 'Minoxidil', ['08:00', '20:00']],
+    ['agrégame la rutina caminar a las 8 y 8 y media pm', 'Caminar', ['08:00', '20:30']],
+    ['agrégame la rutina tomar agua y estirar a las 7', 'Tomar agua y estirar', null],
+    ['agrégame la rutina tomar pastillas a las 8 y 10', 'Tomar pastillas', null]
+  ];
+  for (const [frase, nombre, horas] of frases) {
+    await prueba(frase, () => {
+      const d = R.detectarRutina(frase);
+      assert.strictEqual(d.nombre, nombre);
+      assert.deepStrictEqual(d.horas, horas);
+      assert.strictEqual(d.error, null);
+    });
+  }
+  await prueba('"avísame 15 minutos antes" vale para cada vez', () => {
+    assert.deepStrictEqual(R.detectarRutina('agrégame la rutina minoxidil a las 8:30 y 20:30, avísame 15 minutos antes').avisos, ['08:15', '20:15']);
+  });
+  await prueba('más de 6 veces o cada 2 horas: lo explica y no crea', async () => {
+    vaciar(); alas('07:00');
+    for (const f of ['agrégame la rutina agua cada 2 horas desde las 6 am', 'agrégame la rutina agua a las 6, 8, 10, 12, 2, 4 y 6']) {
+      assert.ok(/6/.test(await F.crearRutina(U, TEL, f, null)));
+    }
+    assert.strictEqual(tablas.rutinas.length, 0);
+  });
+  await prueba('crea la rutina de dos veces y lo dice', async () => {
+    vaciar(); alas('07:00');
+    const r = await F.crearRutina(U, TEL, 'agrégame la rutina minoxidil a las 8 am y 8 pm todos los días', null);
+    assert.deepStrictEqual(tablas.rutinas[0].horas, ['08:00', '20:00']);
+    assert.deepStrictEqual(tablas.rutinas[0].avisos, ['08:00', '20:00']);
+    assert.ok(r.includes('2 veces al día, a las 8:00 a. m. y 8:00 p. m., todos los días.'), r);
+    assert.ok(!r.includes('ya pasó'), r);
+  });
+  await prueba('si una vez de hoy ya pasó, empieza hoy y lo avisa', async () => {
+    vaciar(); alas('10:15');
+    const r = await F.crearRutina(U, TEL, 'agrégame la rutina minoxidil a las 8 am y 8 pm', null);
+    assert.strictEqual(tablas.rutinas[0].fecha_inicio, '2026-11-26');
+    assert.ok(/ya pasó la de las 8:00 a\. m\. Márcala/.test(r), r);
+  });
+  await prueba('pide las horas que faltan', async () => {
+    vaciar(); alas('07:00');
+    assert.ok(/Desde qué hora/.test(await F.crearRutina(U, TEL, 'agrégame la rutina gotas cada 8 horas', null)));
+    await F.crearRutina(U, TEL, '6 am', estado());
+    assert.deepStrictEqual(tablas.rutinas[0].horas, ['06:00', '14:00', '22:00']);
+    assert.ok(/A qué horas/.test(await F.crearRutina(U, TEL, 'agrégame la rutina minoxidil 2 veces al día', null)));
+    assert.ok(/A qué horas/.test(await F.crearRutina(U, TEL, 'a las 8 am', estado())));
+    await F.crearRutina(U, TEL, '8 am y 8 pm', estado());
+    assert.deepStrictEqual(tablas.rutinas[1].horas, ['08:00', '20:00']);
+    assert.strictEqual(estado(), null);
+  });
+
+  const minoxidil = async () => {
+    sembrar([{ nombre: 'Minoxidil', horas: ['08:00', '14:00'] }]);
+    pagoHoy = null; anaPregunto = false; llamadas.length = 0; racha = 5;
+    alas('08:00'); await F.avisosDeRutinas();
+  };
+  const toma = n => tablas.rutina_dias.find(f => f.toma === n);
+  await prueba('cada vez tiene su aviso, diciendo cuál es', async () => {
+    await minoxidil(); await F.avisosDeRutinas();
+    assert.deepStrictEqual(mensajes(), ['⏰ Recuerda: minoxidil (1 de 2). Responde 1 cuando lo hagas, 2 si no lo hiciste, 3 si lo harás más tarde']);
+    alas('14:00'); await F.avisosDeRutinas();
+    assert.ok(mensajes()[1].startsWith('⏰ Recuerda: minoxidil (2 de 2).'), mensajes()[1]);
+  });
+  await prueba('el "1" marca solo la última vez avisada', async () => {
+    await minoxidil(); alas('14:00'); await F.avisosDeRutinas(); alas('14:05');
+    assert.strictEqual(await responder('1'), '✅ ¡Listo! *Minoxidil (2 de 2)* hecho.\nHoy llevas 1 de 2.\n🔥 Racha: 5 días seguidos.\nSigue pendiente: Minoxidil (1 de 2).');
+    assert.strictEqual(toma(1).estado, null);
+    assert.strictEqual(toma(2).estado, 'hecha');
+    assert.ok((await responder('1')).startsWith('✅ ¡Día completo! Hoy llevas 2 de 2.'));
+  });
+  await prueba('"3" vuelve a preguntar esa vez una hora después', async () => {
+    await minoxidil(); alas('08:10');
+    assert.strictEqual(await responder('3'), '👌 Te vuelvo a preguntar por *Minoxidil (1 de 2)* a las 9:10 a. m.');
+    alas('09:10'); await F.avisosDeRutinas();
+    assert.strictEqual(mensajes().length, 2);
+    assert.ok(mensajes()[1].includes('(1 de 2)'));
+    assert.strictEqual(toma(2).estado, null);
+  });
+  await prueba('las 8 pm incluye las veces sin responder y se contestan por separado', async () => {
+    await minoxidil(); alas('14:00'); await F.avisosDeRutinas();
+    alas('20:00'); await F.avisosDeRutinas(); await F.avisosDeRutinas();
+    assert.strictEqual(mensajes().at(-1), '🌙 Te falta marcar hoy:\n• Minoxidil (1 de 2)\n• Minoxidil (2 de 2)\n\nResponde de una vez, por ejemplo: minoxidil primera 1, minoxidil segunda 2');
+    assert.strictEqual(mensajes().length, 3);
+    alas('20:05');
+    assert.ok(/Tienes varias pendientes: Minoxidil \(1 de 2\) y Minoxidil \(2 de 2\)/.test(await responder('1')));
+    const duda = await responder('minoxidil 1');
+    assert.ok(/¿Cuál \*Minoxidil\*\?/.test(duda), duda);
+    assert.strictEqual(toma(1).estado, null);
+    assert.strictEqual(await responder('minoxidil primera 1, minoxidil segunda 2'),
+      '✅ Minoxidil (1 de 2): hecho\n✖️ Minoxidil (2 de 2): no lo hiciste\nHoy llevas 1 de 2.');
+  });
+  await prueba('"1 de 2" y "las dos" también sirven', async () => {
+    await minoxidil(); alas('14:00'); await F.avisosDeRutinas(); alas('14:05');
+    await responder('minoxidil 1 de 2 sí');
+    assert.deepStrictEqual([toma(1).estado, toma(2).estado], ['hecha', null]);
+    await minoxidil(); alas('14:00'); await F.avisosDeRutinas(); alas('14:05');
+    assert.ok((await responder('minoxidil las dos 1')).includes('Hoy llevas 2 de 2.'));
+  });
+  await prueba('con una sola vez pendiente, basta el nombre', async () => {
+    await minoxidil(); alas('08:05');
+    await responder('minoxidil 1');
+    assert.deepStrictEqual([toma(1).estado, toma(2).estado], ['hecha', null]);
+  });
+  await prueba('una vez que ya pasó sin aviso entra a las 8 pm y se le puede responder', async () => {
+    sembrar([{ nombre: 'Minoxidil', horas: ['08:00', '21:00'], desde: '2026-11-26T10:00:00-05:00' }]);
+    pagoHoy = null; anaPregunto = false;
+    alas('20:00'); await F.avisosDeRutinas();
+    assert.deepStrictEqual(mensajes(), ['🌙 Te falta marcar hoy: *Minoxidil (1 de 2)*.\nResponde 1 si lo hiciste o 2 si no.']);
+    assert.strictEqual(toma(2).resumen_at, null);
+    assert.ok((await responder('1')).includes('Minoxidil (1 de 2)'));
+  });
+  await prueba('con un pago pendiente pregunta cuál vez y aplica a esa', async () => {
+    await minoxidil(); alas('14:00'); await F.avisosDeRutinas(); alas('14:05');
+    pagoHoy = { id: 9, nombre: 'Luz' };
+    assert.strictEqual(await responder('1'), '¿Es por la rutina *Minoxidil (2 de 2)* o por el pago *Luz*?');
+    await responder('minoxidil');
+    assert.deepStrictEqual([toma(1).estado, toma(2).estado], [null, 'hecha']);
   });
 
   console.log(`\n${pasadas} pruebas pasaron${process.exitCode ? ' (HAY FALLOS)' : ''}.`);
