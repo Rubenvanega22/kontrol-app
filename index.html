@@ -708,6 +708,44 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-toma-cab{margin-top:12px;font-size:12.5px;color:var(--t3);}
 .ru-form-acc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
 .ru-form-acc .ru-borrar{color:#FF9CA1;border-color:rgba(239,96,103,0.6);}
+/* Indicadores: vista completa encima de la pantalla */
+.ru-res-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.modal.ru-ind{height:100%;max-height:100%;border:none;border-radius:0;padding-top:calc(16px + var(--k-arriba));overflow-x:hidden;}
+.ru-seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-bottom:12px;}
+.ru-seg button{min-height:44px;padding:0 4px;border:1px solid var(--lin2);border-radius:12px;background:var(--card2);color:var(--t2);font-size:14px;font-weight:700;cursor:pointer;}
+.ru-seg button[aria-pressed="true"]{background:var(--mor);border-color:var(--mor);color:#fff;}
+.ru-ind-nav{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.ru-ind-ley{flex:1;min-width:0;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;font-size:14px;font-weight:700;color:#fff;}
+.ru-ind-ley span,.ru-det span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.ru-ind-ley i,.ru-det i{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+.ru-ant{background:#7F8DAA;}
+.ru-act{background:var(--mor);}
+.ru-pares{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;}
+.ru-par{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;padding:6px 3px 8px;border:1px solid var(--bd);border-radius:14px;background:var(--card2);color:#fff;cursor:pointer;}
+.ru-par[aria-pressed="true"]{border-color:var(--mor);background:rgba(139,92,246,0.18);}
+.ru-barras{display:flex;justify-content:center;align-items:flex-end;gap:3px;width:100%;height:150px;border-bottom:1px solid var(--lin2);}
+.ru-col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:32px;height:100%;}
+.ru-col em{margin-bottom:3px;font-style:normal;font-size:11px;font-weight:700;white-space:nowrap;visibility:hidden;}
+.ru-par[aria-pressed="true"] .ru-col em{visibility:visible;}
+.ru-col i{display:block;width:26px;min-height:2px;border-radius:4px 4px 0 0;}
+.ru-col u{margin-bottom:4px;text-decoration:none;font-size:13px;color:var(--t3);}
+.ru-par>svg.i{width:19px;height:19px;color:#C9B5FF;}
+.ru-par-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;overflow-wrap:anywhere;}
+.ru-flecha{margin-top:auto;font-size:15px;font-weight:800;line-height:1;}
+.ru-flecha.sube{color:var(--green);}
+.ru-flecha.baja{color:var(--red);}
+.ru-flecha.igual{color:var(--t3);}
+.ru-det{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-top:10px;padding:10px 12px;border:1px solid var(--mor);border-radius:12px;font-size:14.5px;color:#fff;}
+.ru-det b{overflow-wrap:anywhere;}
+.ru-cuadros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;}
+.ru-cu{padding:11px 4px;border:1px solid var(--bd);border-radius:14px;background:var(--card2);text-align:center;}
+.ru-cu b{display:block;font:800 26px/1.1 'DM Sans',sans-serif;color:#fff;}
+.ru-cu.sube b{color:var(--green);}
+.ru-cu.baja b{color:var(--red);}
+.ru-cu span{display:block;margin-top:3px;font-size:12.5px;color:var(--t2);}
+@media (min-width:800px){
+  .modal.ru-ind{height:auto;max-height:92vh;max-width:680px;border:1px solid var(--lin2);border-radius:22px;padding-top:20px;}
+}
 @media (min-width:800px){
   .ru-d{height:60px;}
 }
@@ -1266,6 +1304,7 @@ select.form-inp option{background:var(--card2);}
 <symbol id="r-aseo" viewBox="0 0 24 24"><path d="M20 3l-7.5 8.5M9.5 9.5L15 15l-3 6c-4 0-7-2-9-5 3 0 5-2.5 6.5-6.5zM7 18l2-2"/></symbol>
 <symbol id="r-corazon" viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6.1-8 11-8 11z"/></symbol>
 <symbol id="r-estrella" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+<symbol id="i-graf" viewBox="0 0 24 24"><path d="M5 20v-8M12 20V4M19 20v-12M2.5 20h19"/></symbol>
 </defs></svg>
 
 <!-- Loading overlay: se muestra al detectar sesión activa mientras corre el primer
@@ -1886,6 +1925,24 @@ select.form-inp option{background:var(--card2);}
       <button type="button" class="btn-secondary" id="ru-pausar" onclick="pausarRutinaForm()">Pausar</button>
       <button type="button" class="btn-secondary ru-borrar" onclick="borrarRutina()">Borrar</button>
     </div>
+  </div>
+</div>
+
+<!-- Indicadores de Rutina diaria: este periodo contra el anterior -->
+<div class="modal-overlay hidden" id="modal-indicadores">
+  <div class="modal ru-ind" role="dialog" aria-modal="true" aria-labelledby="ru-ind-ttl">
+    <div class="modal-hdr"><span class="modal-ttl" id="ru-ind-ttl">Indicadores</span><button type="button" class="modal-close" onclick="hideModal('modal-indicadores')" aria-label="Cerrar">✕</button></div>
+    <div class="ru-seg">
+      <button type="button" id="ru-ind-semana" onclick="modoIndicadores('semana')">Semana vs semana</button>
+      <button type="button" id="ru-ind-mes" onclick="modoIndicadores('mes')">Mes vs mes</button>
+    </div>
+    <div class="ru-ind-nav">
+      <button type="button" class="cal-fl" id="ru-ind-ant" onclick="moverIndicadores(-1)" aria-label="Periodo anterior"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg></button>
+      <div class="ru-ind-ley" id="ru-ind-ley"></div>
+      <button type="button" class="cal-fl" id="ru-ind-sig" onclick="moverIndicadores(1)" aria-label="Periodo siguiente"><svg class="i " aria-hidden="true"><use href="#i-der"/></svg></button>
+    </div>
+    <div id="ru-ind-cuerpo"></div>
+    <div class="ru-cuadros" id="ru-ind-cuadros"></div>
   </div>
 </div>
 
@@ -6844,22 +6901,15 @@ async function marcarRutina(id, toma, valor){
 
 // Resumen del mes: solo los días en que cada rutina tocaba. Hoy cuenta cuando se responde.
 function ruPintarResumen(hoy){
-  const cuenta = new Map();
-  for(const f of RU.filas){
-    if(!f.fecha.startsWith(RU.mes) || f.fecha > hoy || !ruRutina(f.rutina_id)) continue;
-    if(f.fecha === hoy && f.estado !== 'hecha' && f.estado !== 'no') continue;
-    const c = cuenta.get(f.rutina_id) || { h:0, p:0 };
-    c.p++; if(f.estado === 'hecha') c.h++;
-    cuenta.set(f.rutina_id, c);
-  }
+  const cuenta = ruCumplimiento(RU.filas, ruPeriodo('mes', RU.mes+'-01', hoy), hoy);
   let H = 0, P = 0;
   const filas = RU.rutinas.filter(r => cuenta.has(r.id)).map(r => {
-    const { h, p } = cuenta.get(r.id), pc = Math.round(h*100/p);
+    const { h, p, pc } = cuenta.get(r.id);
     H += h; P += p;
     const color = pc >= 80 ? 'v' : pc >= 50 ? 'a' : 'r';
     return `<div class="ru-barra" title="${escAttr(r.nombre)}: ${h} de ${p} (${pc} %)"><div class="ru-barra-t">${ruIcoDe(r)}<span class="ru-barra-n">${escAttr(r.nombre)}</span><span class="ru-barra-v"><b>${h} de ${p}</b> · ${pc} %</span></div><div class="ru-pista" aria-hidden="true"><i class="${color}" style="width:${pc}%"></i></div></div>`;
   }).join('');
-  document.getElementById('ru-res').innerHTML = `<div class="ru-sec">Resumen de ${RU_MESES[Number(RU.mes.slice(5))-1].toLowerCase()}</div>` + (P
+  document.getElementById('ru-res').innerHTML = `<div class="ru-res-h"><div class="ru-sec">Resumen de ${RU_MESES[Number(RU.mes.slice(5))-1].toLowerCase()}</div><button type="button" class="b-sec" onclick="abrirIndicadores()">${ruIco('i-graf')}Indicadores</button></div>` + (P
     ? `<div class="ru-total"><b>${H} de ${P}</b><span>hechas · ${Math.round(H*100/P)} % del mes</span></div>${filas}<p class="ru-nota">Cuenta cada vez que una rutina estaba programada. Las de hoy entran cuando las marcas. Verde: 80 % o más. Amarillo: 50 a 79 %. Rojo: menos de 50 %.</p>`
     : '<div class="ru-vacio">Todavía no hay días para contar en este mes.</div>');
 }
@@ -6869,6 +6919,118 @@ function ruPintarMias(){
   document.getElementById('ru-mias').innerHTML = '<div class="ru-sec">Mis rutinas</div>' + (l.length ? l.map(r =>
     `<div class="ru-f${r.pausada?' pausada':''}"><button type="button" class="ru-edit" onclick="abrirRutinaForm(${r.id})" aria-label="Editar ${escAttr(r.nombre)}"><span class="ru-ic">${ruIcoDe(r)}</span><span class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${r.pausada?'En pausa':`${ruTomas(r).map(t => fmtHora(t.hora)).join(', ')} · ${ruRepTexto(r)}`}</span></span></button><button type="button" class="ru-marca" onclick="pausarRutina(${r.id})" aria-label="${r.pausada?'Reanudar':'Pausar'} ${escAttr(r.nombre)}">${ruIco(r.pausada?'i-play':'i-pausa')}</button></div>`
   ).join('') : '<div class="ru-vacio">No tienes rutinas activas.</div>');
+}
+
+// ── Indicadores: un periodo contra el anterior ──
+const RU_MES_CORTO = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+let ruInd = null;
+// La semana (lunes a domingo) o el mes que contiene esa fecha.
+function ruPeriodo(modo, ancla, hoy){
+  if(modo === 'mes'){
+    const m = ancla.slice(0,7), anio = m.slice(0,4);
+    return { ini: m+'-01', fin: `${m}-${ruDiasDelMes(m)}`, nombre: RU_MESES[Number(m.slice(5))-1] + (anio === hoy.slice(0,4) ? '' : ' '+anio) };
+  }
+  const ini = ruSumar(ancla, -((ruDiaSem(ancla)+6)%7)), fin = ruSumar(ini, 6);
+  const dia = f => ruFecha(f).getUTCDate(), mes = f => RU_MES_CORTO[ruFecha(f).getUTCMonth()];
+  const nombre = mes(ini) === mes(fin) ? `${dia(ini)}–${dia(fin)} ${mes(fin)}` : `${dia(ini)} ${mes(ini)}–${dia(fin)} ${mes(fin)}`;
+  return { ini, fin, nombre: fin.slice(0,4) === hoy.slice(0,4) ? nombre : `${nombre} ${fin.slice(0,4)}` };
+}
+// Cumplimiento de cada rutina en un periodo: hechas de programadas. Hoy cuenta cuando se responde.
+function ruCumplimiento(filas, p, hoy){
+  const m = new Map();
+  for(const f of filas){
+    if(f.fecha < p.ini || f.fecha > p.fin || f.fecha > hoy || !ruRutina(f.rutina_id)) continue;
+    if(f.fecha === hoy && f.estado !== 'hecha' && f.estado !== 'no') continue;
+    const c = m.get(f.rutina_id) || { h:0, p:0 };
+    c.p++; if(f.estado === 'hecha') c.h++;
+    m.set(f.rutina_id, c);
+  }
+  for(const c of m.values()) c.pc = Math.round(c.h*100/c.p);
+  return m;
+}
+function ruPeriodos(){
+  const hoy = hoyColombia();
+  const actual = ruPeriodo(ruInd.modo, ruInd.ancla, hoy);
+  return { hoy, actual, antes: ruPeriodo(ruInd.modo, ruSumar(actual.ini, -1), hoy) };
+}
+function abrirIndicadores(){
+  ruInd = { modo:'semana', ancla: hoyColombia(), filas:[], sel:null, turno:0, estado:'cargando' };
+  showModal('modal-indicadores');
+  document.querySelector('#modal-indicadores .modal').scrollTop = 0;
+  cargarIndicadores();
+}
+async function cargarIndicadores(){
+  const ind = ruInd;
+  if(!ind || !currentUser) return;
+  const turno = ++ind.turno, { actual, antes } = ruPeriodos();
+  ind.estado = 'cargando'; ind.sel = null;
+  pintarIndicadores();
+  try {
+    const filas = await ruLeerFilas(currentUser.id, antes.ini, actual.fin);
+    if(ind !== ruInd || turno !== ind.turno) return;
+    ind.filas = filas; ind.estado = 'listo';
+  } catch(e){
+    console.warn('[indicadores]', e?.message);
+    if(ind !== ruInd || turno !== ind.turno) return;
+    ind.estado = 'fallo';
+  }
+  pintarIndicadores();
+}
+function modoIndicadores(modo){
+  if(!ruInd || ruInd.modo === modo) return;
+  ruInd.modo = modo; ruInd.ancla = hoyColombia();
+  cargarIndicadores();
+}
+function moverIndicadores(n){
+  const { actual } = ruPeriodos();
+  ruInd.ancla = n < 0 ? ruSumar(actual.ini, -1) : ruSumar(actual.fin, 1);
+  cargarIndicadores();
+}
+function elegirPar(id){
+  ruInd.sel = ruInd.sel === id ? null : id;
+  pintarIndicadores();
+  document.querySelector('#ru-ind-cuerpo .ru-det')?.scrollIntoView({ block:'nearest' });
+}
+function pintarIndicadores(){
+  const { hoy, actual, antes } = ruPeriodos();
+  for(const m of ['semana','mes']) document.getElementById('ru-ind-'+m).setAttribute('aria-pressed', ruInd.modo === m);
+  document.getElementById('ru-ind-ley').innerHTML = `<span><i class="ru-ant"></i>${antes.nombre}</span><span><i class="ru-act"></i>${actual.nombre}</span>`;
+  const primera = RU.rutinas.reduce((x, r) => r.fecha_inicio < x ? r.fecha_inicio : x, hoy);
+  document.getElementById('ru-ind-ant').disabled = actual.ini <= primera;
+  document.getElementById('ru-ind-sig').disabled = actual.fin >= hoy;
+
+  const cuerpo = document.getElementById('ru-ind-cuerpo'), cuadros = document.getElementById('ru-ind-cuadros');
+  if(ruInd.estado !== 'listo'){
+    cuerpo.innerHTML = ruInd.estado === 'fallo'
+      ? '<div class="ru-vacio">No pude cargar los datos.<br><button type="button" class="b-sec" onclick="cargarIndicadores()">Reintentar</button></div>'
+      : '<div class="ru-vacio">Cargando…</div>';
+    cuadros.innerHTML = '';
+    return;
+  }
+  const a = ruCumplimiento(ruInd.filas, antes, hoy), b = ruCumplimiento(ruInd.filas, actual, hoy);
+  const rutinas = RU.rutinas.filter(r => a.has(r.id) || b.has(r.id));
+  let suben = 0, bajan = 0, H = 0, P = 0;
+  for(const c of b.values()){ H += c.h; P += c.p; }
+  const columna = (c, clase) => c
+    ? `<span class="ru-col"><em>${c.pc}%</em><i class="${clase}" style="height:${(c.pc*1.28).toFixed(1)}px"></i></span>`
+    : '<span class="ru-col"><u>–</u></span>';
+  const pares = rutinas.map(r => {
+    const x = a.get(r.id), y = b.get(r.id);
+    const cambio = !x || !y ? '' : y.pc > x.pc ? 'sube' : y.pc < x.pc ? 'baja' : 'igual';
+    if(cambio === 'sube') suben++;
+    if(cambio === 'baja') bajan++;
+    const flecha = { sube:'▲', baja:'▼', igual:'=' }[cambio] || '&nbsp;';
+    const dicho = `${r.nombre}: ${antes.nombre} ${x ? x.pc+' %' : 'sin datos'}, ${actual.nombre} ${y ? y.pc+' %' : 'sin datos'}${cambio ? ', '+({ sube:'subió', baja:'bajó', igual:'igual' })[cambio] : ''}`;
+    return `<button type="button" class="ru-par" onclick="elegirPar(${r.id})" aria-pressed="${ruInd.sel === r.id}" aria-label="${escAttr(dicho)}"><span class="ru-barras">${columna(x,'ru-ant')}${columna(y,'ru-act')}</span>${ruIcoDe(r)}<span class="ru-par-n">${escAttr(r.nombre)}</span><span class="ru-flecha ${cambio}">${flecha}</span></button>`;
+  }).join('');
+  let detalle = '';
+  const elegida = rutinas.find(r => r.id === ruInd.sel);
+  if(elegida){
+    const linea = (c, clase, p) => `<span><i class="${clase}"></i>${p.nombre}: ${c ? `<b>${c.pc} %</b> · ${c.h} de ${c.p}` : 'sin datos'}</span>`;
+    detalle = `<div class="ru-det" role="status"><b>${escAttr(elegida.nombre)}</b>${linea(a.get(elegida.id),'ru-ant',antes)}${linea(b.get(elegida.id),'ru-act',actual)}</div>`;
+  }
+  cuerpo.innerHTML = rutinas.length ? `<div class="ru-pares">${pares}</div>${detalle}` : '<div class="ru-vacio">Sin datos en estas fechas.</div>';
+  cuadros.innerHTML = `<div class="ru-cu${suben?' sube':''}"><b>${suben}</b><span>▲ ${suben===1?'subió':'subieron'}</span></div><div class="ru-cu${bajan?' baja':''}"><b>${bajan}</b><span>▼ ${bajan===1?'bajó':'bajaron'}</span></div><div class="ru-cu"><b>${P ? Math.round(H*100/P)+'%' : '—'}</b><span>${actual.nombre}</span></div>`;
 }
 
 // ── Formulario ──
