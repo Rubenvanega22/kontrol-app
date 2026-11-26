@@ -22,6 +22,7 @@ const {
 } = require('../lib/avisos-evento');
 
 const { enlaceWa } = require('../lib/mensaje-programado');
+const { avisosDeRutinas } = require('../lib/rutinas-flujo');
 
 // Los mensajes programados (events.tipo='mensaje') solo tienen su aviso a la hora exacta.
 const SIN_MENSAJES = 'tipo.is.null,tipo.neq.mensaje';
@@ -615,8 +616,9 @@ module.exports = async function handler(req, res) {
 
     const results = {};
 
-    // Modo forzado (testing): ?modo=diario|1h|15min|propios|pagos|recordatorios
+    // Modo forzado (testing): ?modo=diario|1h|15min|propios|pagos|recordatorios|rutinas
     if (force) {
+      if (force === 'rutinas')       results.rutinas       = await avisosDeRutinas();
       if (force === 'propios')       results.propios       = await modoAvisosPropios();
       if (force === 'diario')        results.diario        = await modoResumenDiario();
       if (force === '1h')            results.h1            = await modoUnaHoraAntes();
@@ -628,7 +630,12 @@ module.exports = async function handler(req, res) {
       if (force === 'topes')         results.topes         = await modoTopes();
       if (force === 'mensajes')      results.mensajes      = await modoMensajes();
     } else {
-      // Rolling cada tick (cron-job.org cada 15 min): 15-min + 1h
+      // Rolling cada tick (cron-job.org cada 1 min): lo que sale a una hora exacta va primero.
+      // Un fallo en las rutinas no debe dejar sin enviar los demás avisos.
+      results.rutinas = await avisosDeRutinas().catch(e => {
+        console.error('[reminders-cron rutinas]', e.message);
+        return { error: e.message };
+      });
       results.mensajes = await modoMensajes();
       results.q15 = await modoQuinceMinAntes();
       results.h1  = await modoUnaHoraAntes();

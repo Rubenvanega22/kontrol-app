@@ -34,6 +34,7 @@ const {
   ESPERA: MENSAJE_ESPERA, iniciarMensajeProgramado, responderMensajeProgramado,
   entenderMensajeConHaiku, niegaEnviarMensajes, COMO_PEDIRLO
 } = require('../lib/mensaje-programado-flujo');
+const { responderRutina, crearRutina, ESPERAS: RUTINA_ESPERAS, ESPERA_HORA: RUTINA_HORA } = require('../lib/rutinas-flujo');
 
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN;
@@ -176,8 +177,9 @@ async function loadState(phone) {
 }
 async function saveState(phone, userId, awaiting, context, ttlMin = 30) {
   const expires_at = new Date(Date.now() + ttlMin * 60 * 1000).toISOString();
+  // created_at se escribe siempre: las rutinas comparan si la pregunta es más nueva que su aviso.
   const { error } = await supabase.from('whatsapp_state').upsert(
-    { phone, user_id: userId, awaiting, context, expires_at },
+    { phone, user_id: userId, awaiting, context, expires_at, created_at: new Date().toISOString() },
     { onConflict: 'phone' }
   );
   if (error) console.warn('[whatsapp] saveState error:', error.message);
@@ -207,7 +209,8 @@ async function pagoEnEspera(userId) {
 // Si es así y no ha llegado un aviso de pago después, la respuesta corta es para ella.
 const ESPERA_PREGUNTA_AGENDA_MS = 60 * 60 * 1000;
 
-async function anaEsperaRespuesta(phone) {
+// esPregunta: qué cuenta como pregunta (para los pagos, solo las de la agenda).
+async function anaEsperaRespuesta(phone, esPregunta = esPreguntaDeAgenda) {
   const { data: ultimo, error } = await supabase
     .from('whatsapp_conversations').select('role, content, created_at')
     .eq('phone', phone)
@@ -215,11 +218,11 @@ async function anaEsperaRespuesta(phone) {
     .limit(1)
     .maybeSingle();
   if (error) { console.warn('[whatsapp] anaEsperaRespuesta error:', error.message); return false; }
-  if (!ultimo || ultimo.role !== 'assistant' || !esPreguntaDeAgenda(ultimo.content)) return false;
+  if (!ultimo || ultimo.role !== 'assistant' || !esPregunta(ultimo.content)) return false;
   if (Date.now() - new Date(ultimo.created_at).getTime() > ESPERA_PREGUNTA_AGENDA_MS) return false;
   const { data: avisos } = await supabase
     .from('whatsapp_alerts').select('id')
-    .eq('telefono', phone).eq('tipo', 'pago_recordatorio')
+    .eq('telefono', phone).in('tipo', ['pago_recordatorio', 'rutina_aviso', 'rutina_resumen'])
     .gt('created_at', ultimo.created_at)
     .limit(1);
   return !avisos?.length;
@@ -988,6 +991,13 @@ module.exports = async function handler(req, res) {
         }
         estado = null;
       }
+      // Rutina diaria: va antes que los pagos porque, con las dos pendientes, pregunta cuál.
+      const rutina = await mensajeRutina(usuario.id, phone, text, estado);
+      if (rutina) {
+        await sendTwilio(from, rutina);
+        return twimlOk(res);
+      }
+      if (RUTINA_ESPERAS.includes(estado?.awaiting)) estado = await loadState(phone);
       const flujo = await despacharRespuestaPago(usuario.id, phone, text, estado);
       if (flujo) {
         await sendTwilio(from, flujo);
@@ -1025,6 +1035,10 @@ module.exports = async function handler(req, res) {
           flujo = await responderDondeComproQue(usuario.id, phone, texto);
           estado = null;
         }
+        if (!flujo) {
+          flujo = await mensajeRutina(usuario.id, phone, texto, estado);
+          if (!flujo && RUTINA_ESPERAS.includes(estado?.awaiting)) estado = await loadState(phone);
+        }
         if (!flujo && [FACTURA_ESPERA, PAGO_MEDIO, COMPROBANTE_ESPERA].includes(estado?.awaiting)) {
           flujo = await despacharRespuestaPago(usuario.id, phone, texto, estado);
         }
@@ -1054,7 +1068,6 @@ module.exports = async function handler(req, res) {
 // (entonces el caller continúa al flujo normal AI).
 async function despacharRespuestaPago(userId, phone, text, estado) {
   const lower = text.toLowerCase().trim();
-  const cop = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
   const medioDicho = medioDelTexto(lower);
   const sinMedio = medioDicho ? sinElMedio(lower) : lower;
 
@@ -1128,17 +1141,8 @@ async function despacharRespuestaPago(userId, phone, text, estado) {
     const num = /^[12](️?⃣)?\s*[.,!]?$/.test(lower) ? parseInt(lower, 10) : NaN;
     const { event_id, titulo } = estado.context || {};
     await clearState(phone);
-    if (num === 1) {
-      return `✅ Listo, te aviso 15 min antes de *${titulo}*.`;
-    }
-    if (num === 2) {
-      const { error } = await supabase.from('events')
-        .update({ notificado_15min: true })
-        .eq('id', event_id).eq('user_id', userId);
-      if (error) console.warn('[whatsapp] event_1h opt-out error:', error.message);
-      return `👍 OK, no te aviso de nuevo sobre *${titulo}*.`;
-    }
-    return null; // respuesta no esperada → pasa al AI normal
+    // Una respuesta no esperada devuelve null → pasa al AI normal.
+    return aplicarRespuestaEvento(userId, event_id, titulo, num);
   }
 
   // 2. Estado payment_date: usuario está dando la nueva fecha para un pago aplazado
@@ -1292,25 +1296,78 @@ async function despacharRespuestaPago(userId, phone, text, estado) {
   const pago = await pagoEnEspera(userId);
   if (!pago) return null; // No hay pago esperando → procesar como AI normal
 
-  if (esSi) {
-    const hoy = colombiaDateString();
-    const { error } = await supabase.from('payments')
-      .update({ status: 'pagado', fecha_pago: hoy, ...(medioDicho ? { medio_pago: medioDicho } : {}) })
-      .eq('id', pago.id).eq('user_id', userId);
-    if (error) { console.error('[whatsapp] confirm paid error:', error.message); return '⚠️ Error marcando como pagado.'; }
-    const hecho = `✅ Marqué *${pago.nombre}* (${cop(pago.monto)}) como pagado hoy`;
-    if (medioDicho) return conAvisosLimite(userId, `${hecho} con ${textoMedio(medioDicho)}.`);
-    // Sin medio se pregunta con palabras; si no contesta, queda "Sin medio".
-    return (await esperarMedio(phone, userId, pago, facturaPendiente)) ? `${hecho}.\n\n${PREGUNTA_MEDIO}` : `${hecho}.`;
-  }
-
-  if (esNo) {
-    await saveState(phone, userId, 'payment_date', { payment_id: pago.id, ...(facturaPendiente ? { factura: facturaPendiente } : {}) }, 60);
-    return `OK, ¿para cuándo lo pospones? Dime la fecha (ej: "25 de mayo" o "el viernes").`;
-  }
+  if (esSi || esNo) return aplicarRespuestaPago(userId, phone, pago, esSi, medioDicho, facturaPendiente);
 
   // Cualquier otra cosa no es respuesta al pago: "ya hice lo del contador" o "agéndame
   // X" son pedidos normales, por cortos que sean. La IA los atiende, y el aviso del
   // pago vuelve a preguntar al día siguiente.
   return null;
+}
+
+// "Sí" marca el pago; "no" pregunta para cuándo se aplaza.
+async function aplicarRespuestaPago(userId, phone, pago, esSi, medioDicho, facturaPendiente) {
+  if (!esSi) {
+    await saveState(phone, userId, 'payment_date', { payment_id: pago.id, ...(facturaPendiente ? { factura: facturaPendiente } : {}) }, 60);
+    return `OK, ¿para cuándo lo pospones? Dime la fecha (ej: "25 de mayo" o "el viernes").`;
+  }
+  const cop = n => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
+  const hoy = colombiaDateString();
+  const { error } = await supabase.from('payments')
+    .update({ status: 'pagado', fecha_pago: hoy, ...(medioDicho ? { medio_pago: medioDicho } : {}) })
+    .eq('id', pago.id).eq('user_id', userId);
+  if (error) { console.error('[whatsapp] confirm paid error:', error.message); return '⚠️ Error marcando como pagado.'; }
+  const hecho = `✅ Marqué *${pago.nombre}* (${cop(pago.monto)}) como pagado hoy`;
+  if (medioDicho) return conAvisosLimite(userId, `${hecho} con ${textoMedio(medioDicho)}.`);
+  // Sin medio se pregunta con palabras; si no contesta, queda "Sin medio".
+  return (await esperarMedio(phone, userId, pago, facturaPendiente)) ? `${hecho}.\n\n${PREGUNTA_MEDIO}` : `${hecho}.`;
+}
+
+// Respuesta a "¿Necesitas recordatorio de salida?": 1 = sí, 2 = no. Otra cosa = null.
+async function aplicarRespuestaEvento(userId, eventId, titulo, num) {
+  if (num === 1) return `✅ Listo, te aviso 15 min antes de *${titulo}*.`;
+  if (num !== 2) return null;
+  const { error } = await supabase.from('events')
+    .update({ notificado_15min: true })
+    .eq('id', eventId).eq('user_id', userId);
+  if (error) console.warn('[whatsapp] event_1h opt-out error:', error.message);
+  return `👍 OK, no te aviso de nuevo sobre *${titulo}*.`;
+}
+
+// ─── Rutina diaria por WhatsApp (lib/rutinas-flujo.js) ──────────
+// Pago avisado hoy y sin pagar: junto a una rutina pendiente, un "1" es ambiguo.
+async function pagoAvisadoHoy(userId) {
+  const { data, error } = await supabase.from('payments').select('*')
+    .eq('user_id', userId).neq('status', 'pagado').eq('notificado_fecha', colombiaDateString())
+    .order('fecha_limite', { ascending: false }).limit(1).maybeSingle();
+  if (error) { console.warn('[whatsapp] pagoAvisadoHoy error:', error.message); return null; }
+  return data;
+}
+
+// Crear una rutina o responder su aviso. null = el mensaje no era de rutinas.
+async function mensajeRutina(userId, phone, texto, estado) {
+  const deps = {
+    // Hay rutinas pendientes casi todo el día: cualquier pregunta de Ana más nueva que el
+    // aviso (también "¿confirmas?") se queda con su "sí", "no" o número.
+    anaPregunta: () => anaEsperaRespuesta(phone, t => String(t || '').includes('?')),
+    pagoDeHoy: () => pagoAvisadoHoy(userId),
+    aplicarPago: async (id, esSi, factura) => {
+      const { data: pago } = await supabase.from('payments').select('*')
+        .eq('id', id).eq('user_id', userId).neq('status', 'pagado').maybeSingle();
+      return pago ? aplicarRespuestaPago(userId, phone, pago, esSi, null, factura) : 'Ese pago ya no está pendiente.';
+    },
+    aplicarActividad: async (opcion, respuesta) => {
+      await clearState(phone);
+      return aplicarRespuestaEvento(userId, opcion.id, opcion.nombre, Number(respuesta));
+    }
+  };
+  let respuesta = await crearRutina(userId, phone, texto, estado);
+  if (!respuesta) {
+    // La pregunta de la hora ya se cerró: queda la que hubiera antes (o ninguna).
+    if (estado?.awaiting === RUTINA_HORA) estado = await loadState(phone);
+    respuesta = await responderRutina(userId, phone, texto, estado, deps);
+  }
+  // Las preguntas propias ("¿Es por…?", "¿Con qué pagaste?") se siguen por su estado: en la
+  // charla se confundirían con una pregunta de Ana sin contestar.
+  if (respuesta && !respuesta.includes('?')) await guardarTurno(userId, phone, texto.trim(), respuesta);
+  return respuesta;
 }

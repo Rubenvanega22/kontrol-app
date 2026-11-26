@@ -12,7 +12,8 @@
     "probar-foto-intencion": "node pruebas/probar-foto-intencion.js",
     "probar-mensaje-ia": "node pruebas/probar-mensaje-ia.js",
     "probar-whisper-prompt": "node pruebas/probar-whisper-prompt.js",
-    "probar-sw-compartir": "node pruebas/probar-sw-compartir.js"
+    "probar-sw-compartir": "node pruebas/probar-sw-compartir.js",
+    "probar-rutinas": "node pruebas/probar-rutinas.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
