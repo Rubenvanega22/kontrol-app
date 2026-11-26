@@ -615,7 +615,6 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-segs{display:flex;gap:3px;}
 .ru-segs i{flex:1;min-width:0;height:7px;border-radius:4px;background:#25345A;}
 .ru-segs i.on{background:var(--green);}
-.ru-cuerpo{width:100%;max-width:720px;margin:0 auto;}
 .ru-volver{display:inline-flex;align-items:center;gap:2px;min-height:40px;margin:-4px 0 4px -6px;padding:0 8px 0 2px;border:none;border-radius:10px;background:transparent;color:var(--purple);font-size:15px;font-weight:700;cursor:pointer;}
 .ru-racha{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-color:rgba(242,184,75,0.62);background:linear-gradient(160deg,#4C3410,#241B11);}
 .ru-racha>svg.i{width:42px;height:42px;color:#F8C862;stroke-width:1.9;}
@@ -625,8 +624,6 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-racha-h{text-align:right;font-size:13px;color:#F5E6C8;white-space:nowrap;}
 .ru-racha-h b{display:block;font-size:19px;color:#fff;}
 .ru-prog{width:100%;margin-bottom:14px;}
-.ru-gr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:0 4px;}
-.ru-d{position:relative;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;border:none;border-radius:11px;background:transparent;color:#fff;font-size:16px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums;}
 .ru-d svg.i,.ru-mk svg.i{width:13px;height:13px;stroke-width:3.6;}
 .ru-hueco{height:13px;}
 .ru-e-v{background:var(--green);color:#04231A;}
@@ -738,8 +735,6 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-pista i.meta{background:#38BDF8;}
 .ru-col.pj-col em{visibility:visible;}
 /* Indicadores: vista completa encima de la pantalla */
-.ru-res-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
-.modal.ru-ind{height:100%;max-height:100%;border:none;border-radius:0;padding-top:calc(16px + var(--k-arriba));overflow-x:hidden;}
 .ru-seg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-bottom:12px;}
 .ru-seg button{min-height:44px;padding:0 4px;border:1px solid var(--lin2);border-radius:12px;background:var(--card2);color:var(--t2);font-size:14px;font-weight:700;cursor:pointer;}
 .ru-seg button[aria-pressed="true"]{background:var(--mor);border-color:var(--mor);color:#fff;}
@@ -772,12 +767,6 @@ svg.hj-campana{position:absolute;right:2px;top:2px;width:14px;height:14px;color:
 .ru-cu.sube b{color:var(--green);}
 .ru-cu.baja b{color:var(--red);}
 .ru-cu span{display:block;margin-top:3px;font-size:12.5px;color:var(--t2);}
-@media (min-width:800px){
-  .modal.ru-ind{height:auto;max-height:92vh;max-width:680px;border:1px solid var(--lin2);border-radius:22px;padding-top:20px;}
-}
-@media (min-width:800px){
-  .ru-d{height:60px;}
-}
 .act{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 12px;margin-top:8px;min-height:60px;border-radius:13px;background:var(--card2);border:1px solid var(--bd);cursor:pointer;}
 .act-h{flex:0 0 74px;font-size:15px;font-weight:800;color:var(--purple);}
 .act-i{flex:1;min-width:0;}
@@ -1275,6 +1264,88 @@ select.form-inp option{background:var(--card2);}
 .registro-contactos ol{margin:0;padding-left:18px;}
 .registro-contactos li{overflow-wrap:anywhere;}
 .registro-contactos button{margin-top:6px;background:none;border:none;color:var(--t3);font:600 12.5px 'DM Sans',sans-serif;text-decoration:underline;padding:4px 0;cursor:pointer;}
+/* ── Rutina diaria: una sola vista fija. El calendario toma el alto que quede. ── */
+.ru-fija{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;width:100%;max-width:720px;margin:0 auto;padding:0 14px 8px;overflow:hidden;container-type:size;}
+.ru-cab{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.ru-cab h1{min-width:0;font:700 20px/1.2 'Syne',sans-serif;color:#fff;}
+.ru-fija .ru-volver{margin:0 0 0 -6px;min-height:36px;}
+.ru-fija .ru-racha{flex-shrink:0;gap:10px;margin:0;padding:7px 14px;}
+.ru-fija .ru-racha>svg.i{width:30px;height:30px;}
+.ru-fija .ru-num{font-size:28px;}
+.ru-fija .ru-racha-t{font-size:13px;}
+.ru-fija .ru-racha-t b{font-size:15px;}
+.ru-fija .ru-racha-h{font-size:13px;}
+.ru-fija .ru-prog{flex-shrink:0;min-height:44px;margin:0;}
+.ru-fija>.ru-vacio{margin:0;}
+.ru-cal{flex:0 1 calc(var(--filas,5) * 56px + 108px);min-height:0;display:flex;flex-direction:column;padding:6px 6px 8px;}
+.ru-cal .cal-nav{flex-shrink:0;margin:0;padding:0;}
+.ru-cal .cal-fl{width:48px;height:40px;}
+.ru-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;flex-shrink:0;padding:0 2px;}
+.ru-sem .cal-c{padding:4px 0 3px;}
+.ru-gr{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:3px;padding:2px;}
+.ru-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:0;min-height:0;overflow:hidden;padding:0;border:none;border-radius:9px;font-size:15px;font-weight:700;line-height:1.15;cursor:pointer;font-variant-numeric:tabular-nums;}
+.ru-gr .ru-d svg.i{width:11px;height:11px;}
+.ru-gr .ru-hueco{height:11px;}
+.ru-cal .cal-ley{flex-shrink:0;gap:3px 12px;margin-top:5px;padding:0 4px;font-size:12px;}
+.ru-cal .ru-mk{width:15px;height:15px;border-radius:5px;}
+.ru-cal .ru-mk svg.i{width:10px;height:10px;}
+.ru-contenido{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;}
+.ru-botones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex-shrink:0;}
+.ru-botones button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:58px;padding:5px 1px;border:1px solid var(--lin2);border-radius:13px;background:var(--card3);color:#fff;font-size:12px;font-weight:700;line-height:1.15;text-align:center;cursor:pointer;}
+.ru-botones svg.i{width:21px;height:21px;color:var(--purple);}
+/* Según el alto que de verdad quede (celular bajito, aviso de WhatsApp encima): más apretado. */
+@container (max-height:590px){
+  .ru-fija .ru-volver{min-height:32px;}
+  .ru-fija .ru-racha{padding:3px 12px;}
+  .ru-fija .ru-racha>svg.i{width:24px;height:24px;}
+  .ru-fija .ru-num{font-size:23px;}
+  .ru-fija .ru-racha-t{font-size:12px;line-height:1.2;}
+  .ru-fija .ru-racha-t b{font-size:13.5px;}
+  .ru-fija .ru-racha-h b{font-size:16px;}
+  .ru-fija .ru-prog{min-height:38px;}
+  .ru-cal{padding:3px 4px 5px;}
+  .ru-cal .cal-fl{height:32px;}
+  .ru-contenido{gap:6px;}
+  .ru-d{flex-direction:row;gap:2px;font-size:14px;}
+  .ru-gr .ru-hueco{display:none;}
+  .ru-botones button{min-height:50px;gap:2px;font-size:11.5px;}
+  .ru-botones svg.i{width:18px;height:18px;}
+}
+@container (max-height:490px){
+  .ru-cal .cal-ley,.ru-fija .ru-racha-t span{display:none;}
+  .ru-d{font-size:13px;}
+  .ru-gr .ru-d svg.i{width:9px;height:9px;}
+}
+@container (max-height:430px){
+  .ru-cab h1{font-size:16px;}
+  .ru-fija .ru-volver{min-height:26px;}
+  .ru-fija .ru-prog{min-height:34px;}
+  .ru-cal .cal-fl{height:28px;}
+  .ru-sem .cal-c{padding:1px 0;}
+  .ru-gr{gap:2px;}
+  .ru-d{font-size:12px;border-radius:6px;}
+  .ru-botones button{min-height:44px;}
+  .ru-botones svg.i{display:none;}
+}
+/* Pantallas completas de la rutina */
+.modal-overlay.ru-pant{align-items:stretch;background:var(--bg);backdrop-filter:none;}
+.ru-pant .modal{width:100%;max-width:480px;height:100%;max-height:100%;overflow-x:hidden;border:none;border-radius:0;background:var(--bg);padding:calc(10px + var(--k-arriba)) 14px calc(16px + var(--k-abajo));}
+.ru-pant-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.ru-pant-h .ru-volver{flex-shrink:0;min-height:44px;margin:0 0 0 -6px;}
+.ru-pant-h .modal-ttl{min-width:0;line-height:1.2;overflow-wrap:anywhere;}
+.ru-wa-nota{display:flex;align-items:center;gap:9px;margin-bottom:6px;padding:10px 12px;border:1px solid rgba(34,201,147,0.45);border-radius:12px;background:rgba(34,201,147,0.1);font-size:14px;font-weight:600;line-height:1.35;color:#fff;}
+.ru-wa-nota svg.i{width:20px;height:20px;color:var(--green);}
+.ru-guia{margin:8px 2px 0;font-size:13.5px;color:var(--t3);}
+.ru-est{font-weight:700;color:#DCE5F4;}
+.ru-est.si{color:#5EE6B9;}
+.ru-est.no{color:#FF9CA1;}
+.ru-res-nav{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.ru-res-nav .cal-fl{width:48px;height:42px;}
+@media (min-width:800px){
+  .ru-fija{padding:0 2px 18px;}
+  .ru-cal{flex-basis:calc(var(--filas,5) * 66px + 112px);}
+  .ru-pant .modal{max-width:720px;border-radius:0;padding-bottom:24px;}
+}
 </style>
 </head>
 <body>
@@ -1573,22 +1644,24 @@ select.form-inp option{background:var(--card2);}
       </div>
     </div>
 
-    <!-- ══ RUTINA DIARIA (se abre desde Agenda e Inicio) ══ -->
+    <!-- ══ RUTINA DIARIA (se abre desde Agenda e Inicio): una sola vista, sin desplazamiento ══ -->
     <div class="scr" id="scr-rutina">
-      <div class="scroll"><div class="ru-cuerpo">
-        <button type="button" class="ru-volver" onclick="goTab('agenda')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Agenda</button>
-        <div class="k-tit"><div class="k-tit-i"><div class="k-tit-ic" style="color:#A78BFA"><svg class="i " aria-hidden="true"><use href="#i-rep"/></svg></div><div><h1>Rutina diaria</h1><p id="ru-hoy-txt"></p></div></div></div>
+      <div class="ru-fija">
+        <div class="ru-cab">
+          <button type="button" class="ru-volver" onclick="goTab('agenda')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Agenda</button>
+          <h1>Rutina diaria</h1>
+        </div>
         <div class="tar ru-racha" id="ru-racha"></div>
         <button type="button" class="b-pri ru-prog" onclick="abrirRutinaForm()"><svg class="i " aria-hidden="true"><use href="#i-mas"/></svg>Programar rutina</button>
-        <div class="tar ru-caja ru-vacio" id="ru-sin" style="display:none"></div>
-        <div id="ru-contenido">
-          <div class="tar cal">
+        <div class="ru-contenido">
+          <div class="tar ru-caja ru-vacio" id="ru-sin" style="display:none"></div>
+          <div class="tar ru-cal" id="ru-cal">
             <div class="cal-nav">
               <button type="button" class="cal-fl" id="ru-mes-ant" onclick="moverMesRutina(-1)" aria-label="Mes anterior"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg></button>
               <div class="cal-mes" id="ru-mes"></div>
               <button type="button" class="cal-fl" id="ru-mes-sig" onclick="moverMesRutina(1)" aria-label="Mes siguiente"><svg class="i " aria-hidden="true"><use href="#i-der"/></svg></button>
-              <button type="button" class="b-sec" onclick="rutinaHoy()">Hoy</button>
             </div>
+            <div class="ru-sem" aria-hidden="true"><div class="cal-c">Lun</div><div class="cal-c">Mar</div><div class="cal-c">Mié</div><div class="cal-c">Jue</div><div class="cal-c">Vie</div><div class="cal-c">Sáb</div><div class="cal-c">Dom</div></div>
             <div class="ru-gr" id="ru-grid"></div>
             <div class="cal-ley">
               <span><b class="ru-mk ru-e-v"><svg class="i " aria-hidden="true"><use href="#i-ok"/></svg></b>Todo</span>
@@ -1597,11 +1670,14 @@ select.form-inp option{background:var(--card2);}
               <span><b class="ru-mk ru-e-g"></b>Sin rutinas</span>
             </div>
           </div>
-          <div class="tar dia" id="ru-dia"></div>
-          <div class="tar ru-caja" id="ru-res"></div>
-          <div class="tar ru-caja" id="ru-mias"></div>
+          <div class="ru-botones">
+            <button type="button" onclick="verHoyRutina()"><svg class="i " aria-hidden="true"><use href="#i-okc"/></svg><span>Hoy</span></button>
+            <button type="button" onclick="abrirPantallaRutina('modal-ru-res')"><svg class="i " aria-hidden="true"><use href="#i-list"/></svg><span>Resumen del mes</span></button>
+            <button type="button" onclick="abrirIndicadores()"><svg class="i " aria-hidden="true"><use href="#i-graf"/></svg><span>Indicadores</span></button>
+            <button type="button" onclick="abrirPantallaRutina('modal-ru-mias')"><svg class="i " aria-hidden="true"><use href="#i-rep"/></svg><span>Mis rutinas</span></button>
+          </div>
         </div>
-      </div></div>
+      </div>
     </div>
 
     <!-- ══ LISTADO ══ -->
@@ -1918,10 +1994,36 @@ select.form-inp option{background:var(--card2);}
 </div>
 
 <!-- Diálogo de confirmación (reemplaza confirm(), bloqueado en PWA standalone) -->
+<!-- Pantallas completas de Rutina diaria. Van antes de "Programar" para que ese quede encima. -->
+<div class="modal-overlay hidden ru-pant" id="modal-ru-dia">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ru-dia-ttl">
+    <div class="ru-pant-h"><button type="button" class="ru-volver" onclick="hideModal('modal-ru-dia')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Volver</button><span class="modal-ttl" id="ru-dia-ttl">Hoy</span></div>
+    <p class="ru-wa-nota"><svg class="i rel " aria-hidden="true"><use href="#i-wa"/></svg>Se marca solo cuando respondes por WhatsApp</p>
+    <div id="ru-dia"></div>
+  </div>
+</div>
+<div class="modal-overlay hidden ru-pant" id="modal-ru-res">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ru-res-ttl">
+    <div class="ru-pant-h"><button type="button" class="ru-volver" onclick="hideModal('modal-ru-res')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Volver</button><span class="modal-ttl" id="ru-res-ttl">Resumen del mes</span></div>
+    <div class="ru-res-nav">
+      <button type="button" class="cal-fl" id="ru-res-ant" onclick="moverMesRutina(-1)" aria-label="Mes anterior"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg></button>
+      <div class="cal-mes" id="ru-res-mes"></div>
+      <button type="button" class="cal-fl" id="ru-res-sig" onclick="moverMesRutina(1)" aria-label="Mes siguiente"><svg class="i " aria-hidden="true"><use href="#i-der"/></svg></button>
+    </div>
+    <div id="ru-res"></div>
+  </div>
+</div>
+<div class="modal-overlay hidden ru-pant" id="modal-ru-mias">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ru-mias-ttl">
+    <div class="ru-pant-h"><button type="button" class="ru-volver" onclick="hideModal('modal-ru-mias')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Volver</button><span class="modal-ttl" id="ru-mias-ttl">Mis rutinas</span></div>
+    <div id="ru-mias"></div>
+  </div>
+</div>
+
 <!-- Programar o editar una rutina. Va antes de modal-confirm para que la confirmación quede encima. -->
-<div class="modal-overlay hidden" id="modal-rutina" onclick="closeModalOutside(event,'modal-rutina')">
+<div class="modal-overlay hidden ru-pant" id="modal-rutina">
   <div class="modal" role="dialog" aria-labelledby="ru-form-ttl">
-    <div class="modal-hdr"><span class="modal-ttl" id="ru-form-ttl">Programar rutina</span><button type="button" class="modal-close" onclick="hideModal('modal-rutina')" aria-label="Cerrar">✕</button></div>
+    <div class="ru-pant-h"><button type="button" class="ru-volver" onclick="hideModal('modal-rutina')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Volver</button><span class="modal-ttl" id="ru-form-ttl">Programar rutina</span></div>
     <div class="ru-seg pj-tipo" id="ru-g-tipo">
       <button type="button" id="ru-tipo-rutina" onclick="cambiarTipoRutina('rutina')"><svg class="i " aria-hidden="true"><use href="#i-rep"/></svg>Rutina</button>
       <button type="button" id="ru-tipo-proyecto" onclick="cambiarTipoRutina('proyecto')"><svg class="i " aria-hidden="true"><use href="#r-maletin"/></svg>Proyecto</button>
@@ -1964,9 +2066,9 @@ select.form-inp option{background:var(--card2);}
 </div>
 
 <!-- Indicadores de Rutina diaria: este periodo contra el anterior -->
-<div class="modal-overlay hidden" id="modal-indicadores">
+<div class="modal-overlay hidden ru-pant" id="modal-indicadores">
   <div class="modal ru-ind" role="dialog" aria-modal="true" aria-labelledby="ru-ind-ttl">
-    <div class="modal-hdr"><span class="modal-ttl" id="ru-ind-ttl">Indicadores</span><button type="button" class="modal-close" onclick="hideModal('modal-indicadores')" aria-label="Cerrar">✕</button></div>
+    <div class="ru-pant-h"><button type="button" class="ru-volver" onclick="hideModal('modal-indicadores')"><svg class="i " aria-hidden="true"><use href="#i-izq"/></svg>Volver</button><span class="modal-ttl" id="ru-ind-ttl">Indicadores</span></div>
     <div class="ru-seg">
       <button type="button" id="ru-ind-semana" onclick="modoIndicadores('semana')">Semana vs semana</button>
       <button type="button" id="ru-ind-mes" onclick="modoIndicadores('mes')">Mes vs mes</button>
@@ -6698,6 +6800,7 @@ const RU_ICONOS = { pastilla:'Pastilla', pesa:'Pesas', libro:'Libro', planta:'Pl
 const RU_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const RU_DIAS = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const RU_DIAS_CORREGIR = 2;
+const RU_PANTALLAS = ['modal-ru-dia','modal-ru-res','modal-ru-mias'];
 let RU = ruVacio();
 let ruForm = null;
 
@@ -6705,6 +6808,7 @@ function ruVacio(){ return { cargado:false, fallo:false, rutinas:[], filas:[], m
 function limpiarRutinas(){
   const turno = RU.turno + 1;   // descarta una carga en camino de la sesión que se cerró
   RU = ruVacio(); RU.turno = turno;
+  [...RU_PANTALLAS, 'modal-rutina', 'modal-indicadores'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   pintarRutinaInicio();
 }
 
@@ -6828,7 +6932,6 @@ function abrirRutina(){
   pintarPantallaRutina();
   cargarRutinas();
 }
-function rutinaHoy(){ abrirRutina(); }
 function moverMesRutina(n){
   const hoy = hoyColombia();
   RU.mes = ruMesSumar(RU.mes || hoy.slice(0,7), n);
@@ -6838,72 +6941,94 @@ function moverMesRutina(n){
   cargarRutinas();
 }
 
+const ruAbierta = id => !document.getElementById(id).classList.contains('hidden');
+// Pinta la vista principal y, encima, la pantalla completa que esté abierta.
 function pintarPantallaRutina(){
   if(!document.getElementById('scr-rutina')?.classList.contains('on')) return;
   const hoy = hoyColombia();
   if(!RU.mes) RU.mes = hoy.slice(0,7);
   if(!RU.sel) RU.sel = hoy;
-  document.getElementById('ru-hoy-txt').textContent = `Hoy, ${ruLargo(hoy).toLowerCase()}`;
   const deHoy = ruFilas(hoy), hechas = deHoy.filter(f => f.estado === 'hecha').length;
-  document.getElementById('ru-racha').innerHTML = `${ruIco('i-fuego')}<span class="ru-num">${RU.racha}</span><div class="ru-racha-t"><b>${RU.racha===1?'día seguido':'días seguidos'}</b>cumpliendo todo</div><div class="ru-racha-h">Hoy<b>${deHoy.length ? `${hechas} de ${deHoy.length}` : '—'}</b></div>`;
+  document.getElementById('ru-racha').innerHTML = `${ruIco('i-fuego')}<span class="ru-num">${RU.racha}</span><div class="ru-racha-t"><b>${RU.racha===1?'día seguido':'días seguidos'}</b><span>cumpliendo todo</span></div><div class="ru-racha-h"><b>${deHoy.length ? `${hechas} de ${deHoy.length}` : '—'}</b>hoy</div>`;
 
-  const sin = document.getElementById('ru-sin'), cont = document.getElementById('ru-contenido');
-  const aviso = !RU.cargado ? (RU.fallo ? 'No pude cargar tus rutinas. Toca el botón de actualizar, arriba.' : 'Cargando…')
-    : !RU.rutinas.length ? 'Aún no tienes rutinas ni proyectos. Toca Programar rutina, o escríbele al bot: "agrégame la rutina tomar pastillas a las 8 todos los días".' : '';
-  sin.textContent = aviso;
-  sin.style.display = aviso ? '' : 'none';
-  cont.style.display = aviso ? 'none' : '';
-  if(aviso) return;
+  const espera = RU.cargado ? '' : RU.fallo ? 'No pude cargar tus rutinas. Toca el botón de actualizar, arriba.' : 'Cargando…';
+  const sin = document.getElementById('ru-sin');
+  sin.textContent = espera;
+  sin.style.display = RU.fallo && espera ? '' : 'none';
+  document.getElementById('ru-cal').style.display = RU.fallo && espera ? 'none' : '';
   ruPintarCalendario(hoy);
-  ruPintarDia(hoy);
-  ruPintarResumen(hoy);
-  ruPintarMias();
+  const poner = (modal, caja, pintar) => {
+    if(!ruAbierta(modal)) return;
+    if(espera) document.getElementById(caja).innerHTML = `<div class="ru-vacio">${espera}</div>`;
+    else pintar(hoy);
+  };
+  poner('modal-ru-dia', 'ru-dia', ruPintarDia);
+  if(ruAbierta('modal-ru-res')) ruPintarNavResumen(hoy);
+  poner('modal-ru-res', 'ru-res', ruPintarResumen);
+  poner('modal-ru-mias', 'ru-mias', ruPintarMias);
+}
+// Primer mes con algo programado: no se puede ir más atrás.
+const ruPrimerMes = hoy => RU.rutinas.reduce((x, r) => r.fecha_inicio.slice(0,7) < x ? r.fecha_inicio.slice(0,7) : x, hoy.slice(0,7));
+const ruNombreMes = m => `${RU_MESES[Number(m.slice(5))-1]} ${m.slice(0,4)}`;
+function ruPintarNavResumen(hoy){
+  document.getElementById('ru-res-mes').textContent = ruNombreMes(RU.mes);
+  document.getElementById('ru-res-ant').disabled = RU.mes <= ruPrimerMes(hoy);
+  document.getElementById('ru-res-sig').disabled = RU.mes >= hoy.slice(0,7);
 }
 
 function ruPintarCalendario(hoy){
-  const [a, m] = RU.mes.split('-').map(Number);
-  const primerMes = RU.rutinas.reduce((x, r) => r.fecha_inicio.slice(0,7) < x ? r.fecha_inicio.slice(0,7) : x, hoy.slice(0,7));
-  document.getElementById('ru-mes').textContent = `${RU_MESES[m-1]} ${a}`;
-  document.getElementById('ru-mes-ant').disabled = RU.mes <= primerMes;
+  document.getElementById('ru-mes').textContent = ruNombreMes(RU.mes);
+  document.getElementById('ru-mes-ant').disabled = RU.mes <= ruPrimerMes(hoy);
   document.getElementById('ru-mes-sig').disabled = RU.mes >= hoy.slice(0,7);
   const glifo = { v:'i-ok', a:'i-menos', r:'i-x' };
   const nombre = { v:'cumpliste todo', a:'faltó algo', r:'no hiciste nada', g:'sin rutinas', f:'' };
   // Semana de lunes a domingo, como el calendario de la Agenda.
-  let h = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d => `<div class="cal-c">${d}</div>`).join('');
-  h += '<span></span>'.repeat((ruDiaSem(RU.mes+'-01') + 6) % 7);
-  for(let n = 1; n <= ruDiasDelMes(RU.mes); n++){
-    const d = `${RU.mes}-${String(n).padStart(2,'0')}`, e = ruEstadoDia(d, hoy);
+  const antes = (ruDiaSem(RU.mes+'-01') + 6) % 7, total = ruDiasDelMes(RU.mes);
+  let h = '<span></span>'.repeat(antes);
+  for(let n = 1; n <= total; n++){
+    const d = `${RU.mes}-${String(n).padStart(2,'0')}`, e = RU.cargado ? ruEstadoDia(d, hoy) : 'f';
     const cl = `ru-d ru-e-${e}${d>hoy?' futuro':''}${d===hoy?' hoyd':''}${d===RU.sel?' sel':''}`;
     h += `<button type="button" class="${cl}" onclick="elegirDiaRutina('${d}')" aria-label="${ruLargo(d)}${nombre[e]?', '+nombre[e]:''}">${n}${glifo[e]?ruIco(glifo[e]):'<span class="ru-hueco"></span>'}</button>`;
   }
+  // El número de semanas fija el alto ideal del calendario.
+  document.getElementById('ru-cal').style.setProperty('--filas', Math.ceil((antes + total) / 7));
   document.getElementById('ru-grid').innerHTML = h;
 }
-function elegirDiaRutina(d){ RU.sel = d; RU.otra = null; pintarPantallaRutina(); }
+
+// ── Pantallas completas ──
+function abrirPantallaRutina(id){
+  showModal(id);
+  pintarPantallaRutina();
+  document.querySelector(`#${id} .modal`).scrollTop = 0;
+}
+function elegirDiaRutina(d){ RU.sel = d; RU.otra = null; abrirPantallaRutina('modal-ru-dia'); }
+// "Hoy": vuelve el calendario al mes actual y abre el día.
+function verHoyRutina(){
+  const hoy = hoyColombia();
+  if(RU.mes !== hoy.slice(0,7)){ RU.mes = hoy.slice(0,7); RU.cargado = false; cargarRutinas(); }
+  elegirDiaRutina(hoy);
+}
 
 function ruPintarDia(hoy){
   const d = RU.sel, esHoy = d === hoy, futuro = d > hoy;
   const corregible = !futuro && d >= ruSumar(hoy, -RU_DIAS_CORREGIR);
+  document.getElementById('ru-dia-ttl').textContent = esHoy ? 'Hoy' : ruLargo(d);
   const lista = futuro
     ? RU.rutinas.filter(r => ruToca(r, d)).flatMap(ruTomas)
     : ruFilas(d);
-  const estado = f => {
-    if(futuro) return '';
-    if(f.estado === 'hecha') return 'Hecha';
-    if(!esHoy) return 'No lo hiciste';
-    if(f.estado === 'no') return 'No lo hiciste';
-    if(f.estado === 'luego') return 'Más tarde';
-    return ruHM(f.hora_aviso) !== ruHM(f.hora) ? `Aviso ${fmtHora(f.hora_aviso)}` : 'Sin marcar';
+  // Hecho, No lo hice o Pendiente (con su hora, salvo que la hora ya esté a la vista).
+  const estado = (f, conHora) => {
+    if(!futuro && f.estado === 'hecha') return '<b class="ru-est si">Hecho</b>';
+    if(!futuro && (!esHoy || f.estado === 'no')) return '<b class="ru-est no">No lo hice</b>';
+    return `<b class="ru-est">Pendiente${f.estado === 'luego' ? ' · más tarde' : conHora ? ` · ${fmtHora(f.hora)}` : ''}</b>`;
   };
   const acciones = (r, f) => {
+    if(!corregible) return '';
     const hecha = f.estado === 'hecha';
-    if(futuro) return '<span class="ru-pill">Programada</span>';
-    if(!corregible) return hecha ? `<span class="ru-pill si">${ruIco('i-ok')}Hecha</span>` : '<span class="ru-pill no">No lo hiciste</span>';
     const noHecha = esHoy ? f.estado === 'no' : !hecha;
     const cual = `${escAttr(r.nombre)} de las ${fmtHora(f.hora)}`;
     return `<button type="button" class="ru-marca si" onclick="marcarRutina(${r.id},${f.toma},'hecha')" aria-pressed="${hecha}" aria-label="Hice ${cual}">${ruIco('i-ok')}</button><button type="button" class="ru-marca no" onclick="marcarRutina(${r.id},${f.toma},'no')" aria-pressed="${noHecha}" aria-label="No hice ${cual}">${ruIco('i-x')}</button>`;
   };
-  // En días ya cerrados el estado lo dice la etiqueta de la derecha.
-  const conEstado = esHoy || corregible;
   const grupos = new Map();
   for(const f of lista){
     if(!grupos.has(f.rutina_id)) grupos.set(f.rutina_id, []);
@@ -6913,17 +7038,17 @@ function ruPintarDia(hoy){
     const r = ruRutina(id), nota = esHoy && r.nota ? escAttr(r.nota) : '';
     if(ruEsPj(r)) return ruPjDia(r, filas[0], d, hoy);
     if(filas.length === 1){
-      const f = filas[0];
-      const sub = [fmtHora(f.hora), conEstado ? estado(f) : '', nota].filter(Boolean).join(' · ');
+      const f = filas[0], pendiente = futuro || (esHoy && f.estado !== 'hecha' && f.estado !== 'no');
+      const sub = [estado(f, true), pendiente && f.estado !== 'luego' ? '' : fmtHora(f.hora), nota].filter(Boolean).join(' · ');
       return `<div class="ru-f"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${sub}</span></div>${acciones(r, f)}</div>`;
     }
     const hechas = filas.filter(f => f.estado === 'hecha').length;
     const cuenta = futuro ? `${filas.length} veces` : `${hechas} de ${filas.length}`;
     return `<div class="ru-grupo"><div class="ru-grupo-h"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)} · ${cuenta}</span>${nota?`<span class="ru-s">${nota}</span>`:''}</div></div>` +
-      filas.map(f => `<div class="ru-toma"><div class="ru-i"><span class="ru-toma-hora">${fmtHora(f.hora)}</span>${conEstado?`<span class="ru-s">${estado(f)}</span>`:''}</div>${acciones(r, f)}</div>`).join('') + '</div>';
+      filas.map(f => `<div class="ru-toma"><div class="ru-i"><span class="ru-toma-hora">${fmtHora(f.hora)}</span><span class="ru-s">${estado(f, false)}</span></div>${acciones(r, f)}</div>`).join('') + '</div>';
   }).join('');
-  const guia = esHoy ? 'Marca con un toque' : futuro ? '' : corregible ? 'Puedes corregirlo' : 'Solo consulta';
-  document.getElementById('ru-dia').innerHTML = `<div class="dia-h"><b>${esHoy?'Hoy':ruLargo(d)}</b><span class="ru-ayuda">${lista.length?guia:''}</span></div>` +
+  const guia = !lista.length || esHoy || futuro ? '' : corregible ? 'Puedes corregirlo' : 'Solo consulta';
+  document.getElementById('ru-dia').innerHTML = (guia ? `<p class="ru-guia">${guia}</p>` : '') +
     (lista.length ? html : `<div class="ru-vacio">${futuro?'No hay rutinas programadas ese día.':esHoy?'Hoy no tienes rutinas.':'No tenías rutinas este día.'}</div>`);
 }
 
@@ -6951,19 +7076,21 @@ const ruSumaHoras = (id, ini, fin) => RU.filas.reduce((t, f) => (f.rutina_id ===
 function ruPjDia(r, f, d, hoy){
   const futuro = d > hoy, corregible = !futuro && d >= ruSumar(hoy, -RU_DIAS_CORREGIR);
   const v = f.trabajadas === null || f.trabajadas === undefined ? null : Number(f.trabajadas);
+  // Más de 0 horas es "Hecho"; hoy sin registrar sigue pendiente hasta la pregunta de las 8 p. m.
+  const estado = !futuro && v > 0 ? '<b class="ru-est si">Hecho</b>'
+    : !futuro && (v === 0 || d < hoy) ? '<b class="ru-est no">No lo hice</b>'
+    : `<b class="ru-est">Pendiente · ${fmtHora(f.hora)}</b>`;
   if(!corregible){
-    const pill = futuro ? '<span class="ru-pill">Programado</span>'
-      : `<span class="ru-pill ${v > 0 ? 'si' : 'no'}">${v === null ? 'Sin horas' : ruH(v)}</span>`;
-    return `<div class="ru-f"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span></div>${pill}</div>`;
+    return `<div class="ru-f"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${estado}${v === null ? '' : ` · ${ruH(v)}`}</span></div></div>`;
   }
   const propia = v !== null && !RU_HORAS_RAPIDAS.includes(v);
   const semana = ruPeriodo('semana', d, hoy), mes = d.slice(0,7);
-  const nota = d === hoy && r.nota ? `<span class="ru-s">${escAttr(r.nota)}</span>` : '';
+  const nota = d === hoy && r.nota ? ` · ${escAttr(r.nota)}` : '';
   const botones = RU_HORAS_RAPIDAS.map(h => `<button type="button" onclick="tocarHoras(${r.id},${h})" aria-pressed="${v === h}" aria-label="${h} horas en ${escAttr(r.nombre)}">${h}</button>`).join('') +
     `<button type="button" class="otra${v === 0 ? ' cero' : ''}" onclick="abrirOtraHoras(${r.id})" aria-pressed="${propia}">${propia ? ruH(v) : 'otra'}</button>`;
   const otra = RU.otra === r.id
     ? `<div class="pj-otra"><input class="form-inp" type="text" inputmode="decimal" id="pj-num" maxlength="5" placeholder="Horas, ej: 2,5" aria-label="Horas en ${escAttr(r.nombre)}" value="${v === null ? '' : ruNum(v)}" onkeydown="if(event.key==='Enter')guardarOtraHoras(${r.id})"/><button type="button" class="b-pri" onclick="guardarOtraHoras(${r.id})">Guardar</button></div>` : '';
-  return `<div class="pj"><div class="pj-h"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)} · ${v === null ? 'sin horas' : ruH(v)}</span>${nota}</div></div>
+  return `<div class="pj"><div class="pj-h"><span class="ru-ic">${ruIcoDe(r)}</span><div class="ru-i"><span class="ru-n">${escAttr(r.nombre)} · ${v === null ? 'sin horas' : ruH(v)}</span><span class="ru-s">${estado}${nota}</span></div></div>
     <div class="pj-botones">${botones}</div>${otra}
     <div class="pj-pie"><span>Semana <b>${ruNum(ruSumaHoras(r.id, semana.ini, semana.fin))}${r.meta_semana ? ` de ${ruNum(r.meta_semana)}` : ''} h</b></span><span>Mes <b>${ruH(ruSumaHoras(r.id, mes+'-01', mes+'-31'))}</b></span></div></div>`;
 }
@@ -7016,7 +7143,7 @@ function ruPintarResumen(hoy){
   const rutinas = P
     ? `${proyectos ? `<div class="pj-sub">${ruIco('i-rep')}Rutinas</div>` : ''}<div class="ru-total"><b>${H} de ${P}</b><span>hechas · ${Math.round(H*100/P)} % del mes</span></div>${filas}<p class="ru-nota">Cuenta cada vez que una rutina estaba programada. Las de hoy entran cuando las marcas. Verde: 80 % o más. Amarillo: 50 a 79 %. Rojo: menos de 50 %.</p>`
     : proyectos ? '' : '<div class="ru-vacio">Todavía no hay días para contar en este mes.</div>';
-  document.getElementById('ru-res').innerHTML = `<div class="ru-res-h"><div class="ru-sec">Resumen de ${RU_MESES[Number(RU.mes.slice(5))-1].toLowerCase()}</div><button type="button" class="b-sec" onclick="abrirIndicadores()">${ruIco('i-graf')}Indicadores</button></div>${proyectos}${rutinas}`;
+  document.getElementById('ru-res').innerHTML = proyectos + rutinas;
 }
 // Ranking por horas del mes. La barra mide horas (el primero llena la fila); la de la meta es
 // la semana del día elegido en el calendario.
@@ -7037,9 +7164,9 @@ function ruResumenProyectos(horas, hoy){
 
 function ruPintarMias(){
   const l = RU.rutinas.filter(r => !r.borrada);
-  document.getElementById('ru-mias').innerHTML = '<div class="ru-sec">Mis rutinas</div>' + (l.length ? l.map(r =>
+  document.getElementById('ru-mias').innerHTML = (l.length ? l.map(r =>
     `<div class="ru-f${r.pausada?' pausada':''}"><button type="button" class="ru-edit" onclick="abrirRutinaForm(${r.id})" aria-label="Editar ${escAttr(r.nombre)}"><span class="ru-ic">${ruIcoDe(r)}</span><span class="ru-i"><span class="ru-n">${escAttr(r.nombre)}</span><span class="ru-s">${r.pausada ? 'En pausa' : ruEsPj(r) ? `Proyecto · ${ruRepTexto(r)}${r.meta_semana ? ` · meta ${ruNum(r.meta_semana)} h` : ''}` : `${ruTomas(r).map(t => fmtHora(t.hora)).join(', ')} · ${ruRepTexto(r)}`}</span></span></button><button type="button" class="ru-marca" onclick="pausarRutina(${r.id})" aria-label="${r.pausada?'Reanudar':'Pausar'} ${escAttr(r.nombre)}">${ruIco(r.pausada?'i-play':'i-pausa')}</button></div>`
-  ).join('') : '<div class="ru-vacio">No tienes rutinas activas.</div>');
+  ).join('') : '<div class="ru-vacio">Aún no tienes rutinas ni proyectos. Toca Programar rutina, o escríbele al bot: "agrégame la rutina tomar pastillas a las 8 todos los días".</div>');
 }
 
 // ── Indicadores: un periodo contra el anterior ──
@@ -8218,7 +8345,13 @@ function refrescarAlVolver(){
   if(Date.now() - _ultimoRefrescoAuto < 5000) return;
   const activo = document.activeElement;
   if(activo && /^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName)) return;
-  if(document.querySelector('.modal-overlay:not(.hidden)') || hjOcupado()) return;
+  const abiertas = [...document.querySelectorAll('.modal-overlay:not(.hidden)')];
+  if(abiertas.length && abiertas.every(m => RU_PANTALLAS.includes(m.id))){
+    _ultimoRefrescoAuto = Date.now();
+    cargarRutinas();
+    return;
+  }
+  if(abiertas.length || hjOcupado()) return;
   _ultimoRefrescoAuto = Date.now();
   syncDesdeSupabase();
 }
