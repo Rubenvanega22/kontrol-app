@@ -2746,7 +2746,7 @@ function inferTabDestinoIA(acciones){
 }
 
 // Se entra a estas desde otra pantalla, y atrás devuelve a la anterior. Las de la barra
-// de abajo no se acumulan.
+// de abajo no se acumulan entre sí: desde cualquiera, atrás va a Inicio.
 const ATRAS_SUBPANTALLAS = ['rutina','ia','config','admin'];
 let atrasPantallas = [];
 function atrasAnotarPantalla(destino){
@@ -8413,6 +8413,9 @@ function atrasCapas(){
   if(document.getElementById('auth-screen').style.display === 'flex'){
     if(atrasDesdeBienvenida) capas.push(volverABienvenida);
   } else {
+    // Desde otra pestaña de la barra, atrás pasa por Inicio: solo desde Inicio se sale.
+    const pestana = atrasPantallas[0]?.volverA || document.querySelector('.scr.on')?.id.slice(4);
+    if(pestana && pestana !== 'inicio') capas.push(() => goTab('inicio'));
     atrasPantallas.forEach(p => capas.push(() => goTab(p.volverA)));
     if(hj.actual === 'caja' && document.getElementById('scr-caja').classList.contains('on')){
       if(cajaS.llave){
