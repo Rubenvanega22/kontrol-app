@@ -2,7 +2,9 @@
   "name": "kontrol-pro",
   "version": "1.0.0",
   "description": "Kontrol - Agenda, listados, pagos y recordatorios con IA",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "node scripts/build-version.js",
     "probar-busqueda-cerca": "node pruebas/probar-busqueda-cerca.js",
@@ -13,7 +15,8 @@
     "probar-mensaje-ia": "node pruebas/probar-mensaje-ia.js",
     "probar-whisper-prompt": "node pruebas/probar-whisper-prompt.js",
     "probar-sw-compartir": "node pruebas/probar-sw-compartir.js",
-    "probar-rutinas": "node pruebas/probar-rutinas.js"
+    "probar-rutinas": "node pruebas/probar-rutinas.js",
+    "probar-avisos": "node pruebas/probar-avisos.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

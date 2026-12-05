@@ -5,6 +5,7 @@
 const supabase = require('../lib/supabase');
 const { esSistema } = require('../lib/auth');
 const { STATUS_URL, MAX_INTENTOS } = require('../lib/whatsapp-estado');
+const { armarEnvios } = require('../lib/avisos-flujo');
 
 const UNA_HORA = 3600 * 1000;
 
@@ -30,7 +31,7 @@ module.exports = async function handler(req, res) {
       .eq('enviado', false)
       .eq('estado', 'pendiente')
       .order('id', { ascending: true })
-      .limit(10);
+      .limit(30);
 
     if (!alertas?.length) return res.json({ ok: true, enviadas: 0 });
 
@@ -41,11 +42,13 @@ module.exports = async function handler(req, res) {
     // Con el sandbox vencido, enviar solo gastaría cupo: el aviso espera a que renueve.
     const telefonos = [...new Set(alertas.map(a => a.telefono).filter(Boolean))];
     const { data: perfiles } = telefonos.length
-      ? await supabase.from('profiles').select('telefono, whatsapp_vencido_at').in('telefono', telefonos)
+      ? await supabase.from('profiles').select('id, telefono, whatsapp_vencido_at').in('telefono', telefonos)
       : { data: [] };
     const vencidos = new Set((perfiles || []).filter(p => p.whatsapp_vencido_at).map(p => p.telefono));
+    const userPorTel = Object.fromEntries((perfiles || []).map(p => [p.telefono, p.id]));
 
     let enviadas = 0, enEspera = 0;
+    const reclamadas = [];
 
     for (const alerta of alertas) {
       const telefono = alerta.telefono || cfg.whatsapp_numero;
@@ -63,27 +66,37 @@ module.exports = async function handler(req, res) {
         .update({ estado: 'enviando', intentos, ultimo_intento_at: new Date().toISOString() })
         .eq('id', alerta.id).eq('estado', 'pendiente').select('id');
       if (!reclamado?.length) continue;
+      reclamadas.push({ ...alerta, telefono, intentos });
+    }
 
+    // Los avisos que se pueden responder y salen a la vez van en un solo mensaje con letras.
+    const envios = await armarEnvios(reclamadas, userPorTel);
+    for (const envio of envios) {
+      const primera = envio.alertas[0];
+      const texto = envio.texto || textoAviso(primera);
       let sid = null, exito = false;
       if (process.env.TWILIO_ACCOUNT_SID) {
-        sid = await enviarTwilio(textoAviso(alerta), telefono);
+        sid = await enviarTwilio(texto, primera.telefono);
         exito = !!sid;
       } else if (process.env.MANYCHAT_API_KEY) {
-        exito = await enviarManyChat(textoAviso(alerta), telefono, cfg);
+        exito = await enviarManyChat(texto, primera.telefono, cfg);
       }
 
       // "Aceptado" no es "entregado": el resultado final llega a /api/twilio-status, que
       // lo devuelve a no enviado si falla. El filtro no pisa un callback que ya llegó.
-      if (exito) {
-        await supabase.from('whatsapp_alerts')
-          .update({ enviado: true, estado: 'aceptado', twilio_sid: sid })
-          .eq('id', alerta.id).eq('estado', 'enviando');
-        enviadas++;
-      } else {
-        await supabase.from('whatsapp_alerts')
-          .update({ estado: intentos >= MAX_INTENTOS ? 'fallido' : 'pendiente' })
-          .eq('id', alerta.id).eq('estado', 'enviando');
+      // El sid queda en cada aviso del mensaje: así una respuesta citada sabe a cuál va.
+      for (const alerta of envio.alertas) {
+        if (exito) {
+          await supabase.from('whatsapp_alerts')
+            .update({ enviado: true, estado: 'aceptado', twilio_sid: sid, grupo: envio.grupo })
+            .eq('id', alerta.id).eq('estado', 'enviando');
+        } else {
+          await supabase.from('whatsapp_alerts')
+            .update({ estado: alerta.intentos >= MAX_INTENTOS ? 'fallido' : 'pendiente' })
+            .eq('id', alerta.id).eq('estado', 'enviando');
+        }
       }
+      if (exito) enviadas += envio.alertas.length;
     }
 
     return res.json({ ok: true, enviadas, en_espera: enEspera });

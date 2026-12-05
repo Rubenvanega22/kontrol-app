@@ -41,8 +41,9 @@ module.exports = async function handler(req, res) {
 
     if (ENTREGADO.has(estado)) {
       if (aviso) {
+        // Varios avisos pueden ir en un mismo mensaje: todos comparten el sid.
         await supabase.from('whatsapp_alerts')
-          .update({ estado: 'entregado', enviado: true, error_code: null }).eq('id', aviso.id);
+          .update({ estado: 'entregado', enviado: true, error_code: null }).eq('twilio_sid', sid);
       }
       if (perfil?.whatsapp_vencido_at) await marcarConectado(perfil);
       if (telefono && (await liberarAvisos(telefono)) > 0) await vaciarCola();
@@ -52,7 +53,7 @@ module.exports = async function handler(req, res) {
     const vencido = codigo === CODIGO_SANDBOX_VENCIDO;
     if (aviso) {
       await supabase.from('whatsapp_alerts')
-        .update({ estado: vencido ? 'en_espera' : 'fallido', enviado: false, error_code: codigo }).eq('id', aviso.id);
+        .update({ estado: vencido ? 'en_espera' : 'fallido', enviado: false, error_code: codigo }).eq('twilio_sid', sid);
     }
     if (vencido && perfil) {
       // Un fallo de un envío anterior a renovar no dice nada de la renovación.

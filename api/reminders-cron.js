@@ -277,7 +277,8 @@ async function modoUnaHoraAntes() {
       `1. Sí, avísame 15 min antes\n` +
       `2. No es necesario`;
     const { error: insErr } = await supabase.from('whatsapp_alerts').insert({
-      tipo: 'recordatorio_1h', mensaje, telefono: tel, enviado: false
+      tipo: 'recordatorio_1h', mensaje, telefono: tel, enviado: false,
+      items: [{ tipo: 'actividad', id: e.id, nombre: e.titulo, detalle: e.hora ? `a las ${horaCorta(e.hora)}` : '' }]
     });
     if (insErr) {
       console.error('[reminders-cron 1h] insert failed event', e.id, insErr.message);
@@ -479,6 +480,8 @@ function tocaAvisoPago(fechaLimite, hoy) {
   return new Date(aMs(hoy)).getUTCDay() === 1; // lunes en Colombia
 }
 
+const cuandoCorto = (f, hoy) => (f === hoy ? 'vence hoy' : `venció el ${Number(f.slice(8))}/${Number(f.slice(5, 7))}`);
+
 async function modoPagos() {
   const hoy = colombiaDateString(new Date());
 
@@ -511,7 +514,8 @@ async function modoPagos() {
     const nota = pago.nota && pago.nota.trim() ? `\n📝 Nota: ${pago.nota.trim()}` : '';
     const msg = `🔔 *${pago.nombre}* por ${fmt(pago.monto)} ${cuando}.${nota}\n\n¿Lo pagaste?\n\n1️⃣ Sí, ya está pagado\n2️⃣ No, lo aplazaré`;
     const { error: insErr } = await supabase.from('whatsapp_alerts').insert({
-      tipo: 'pago_recordatorio', mensaje: msg, telefono: tel, enviado: false
+      tipo: 'pago_recordatorio', mensaje: msg, telefono: tel, enviado: false,
+      items: [{ tipo: 'pago', id: pago.id, nombre: pago.nombre, detalle: `${fmt(pago.monto)}, ${cuandoCorto(pago.fecha_limite, hoy)}` }]
     });
     if (insErr) {
       console.error('[reminders-cron pagos] insert alerta fail', pago.id, insErr.message);
