@@ -146,6 +146,11 @@ button.wa{cursor:pointer;}
 .pf-quien{margin:-6px 0 12px;font-size:14px;color:var(--t2);overflow-wrap:anywhere;}
 .pf-f{display:flex;align-items:center;gap:13px;width:100%;min-height:54px;padding:0 4px;background:transparent;border:none;border-top:1px solid var(--bd);color:#fff;font-size:16px;font-weight:600;text-align:left;cursor:pointer;}
 .pf-f.rojo{color:#FF8087;}
+.pf-push-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 12px;}
+.pf-push-tx{font-size:13px;color:var(--t2);line-height:1.4;}
+.pf-push-tx b{display:block;font-size:15px;color:#fff;margin-bottom:2px;}
+.pf-push-nota{font-size:13px;color:var(--t2);line-height:1.4;padding:0 4px 10px;}
+.pf-push-nota:empty{display:none;}
 .adm-u{padding:12px;background:var(--card2);border:1px solid var(--bd);border-radius:12px;margin-bottom:8px;}
 .adm-n{font-size:15.5px;font-weight:700;color:#fff;margin-bottom:6px;overflow-wrap:anywhere;}
 .adm-f{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px;color:var(--t2);}
@@ -1978,6 +1983,15 @@ select.form-inp option{background:var(--card2);}
     </div>
     <div class="pf-quien" id="perfil-correo"></div>
     <div class="pf-quien" id="perfil-version" style="margin-top:-8px;font-size:13px;color:var(--t3)"></div>
+    <!-- Notificaciones push: respaldo de WhatsApp (lib/push.js) -->
+    <div class="pf-push">
+      <button type="button" class="pf-f" id="push-activar" onclick="activarPush()"><svg class="i " aria-hidden="true"><use href="#i-bell"/></svg><span id="push-activar-tx">Activar notificaciones</span></button>
+      <div class="pf-push-fila" id="push-siempre-fila" style="display:none">
+        <span class="pf-push-tx" id="push-siempre-lbl"><b>Recibir siempre</b>Además de WhatsApp. Si lo apagas, solo llegan cuando WhatsApp falle.</span>
+        <button type="button" class="toggle" id="push-siempre" role="switch" aria-checked="false" aria-labelledby="push-siempre-lbl" onclick="alternarPushSiempre()"><span class="toggle-thumb"></span></button>
+      </div>
+      <div class="pf-push-nota" id="push-nota" role="status"></div>
+    </div>
     <button type="button" class="pf-f" onclick="hideModal('modal-perfil');abrirContactos()"><svg class="i " aria-hidden="true"><use href="#i-user"/></svg>Mis contactos</button>
     <button type="button" class="pf-f" onclick="hideModal('modal-perfil');goTab('config')"><svg class="i " aria-hidden="true"><use href="#i-gear"/></svg>Configuración</button>
     <button type="button" class="pf-f" id="perfil-admin" style="display:none" onclick="hideModal('modal-perfil');goTab('admin')"><svg class="i " aria-hidden="true"><use href="#i-gear"/></svg>Admin</button>
@@ -2890,6 +2904,121 @@ function abrirPerfil(){
   // Para confirmar que el celular tiene la versión publicada (primeros 8 caracteres de /version.json).
   document.getElementById('perfil-version').textContent = `Versión ${APP_VERSION.startsWith('__') ? 'local' : APP_VERSION.slice(0, 8)}`;
   showModal('modal-perfil');
+  pintarPush();
+}
+
+// ─── Notificaciones push: respaldo de WhatsApp (api/push.js, sw.js) ───
+const pushSoportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function pushLlamar(cuerpo){
+  const { data: { session } } = await supa.auth.getSession();
+  const r = await fetch('/api/push', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', ...(session ? { Authorization:`Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify(cuerpo)
+  });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || 'Error '+r.status);
+  return j;
+}
+async function suscripcionPush(){
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+function pushNota(t){ document.getElementById('push-nota').textContent = t || ''; }
+function pintarPushSiempre(on){
+  const b = document.getElementById('push-siempre');
+  b.classList.toggle('on', !!on);
+  b.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+async function pintarPush(){
+  const btn = document.getElementById('push-activar'), tx = document.getElementById('push-activar-tx');
+  const fila = document.getElementById('push-siempre-fila');
+  fila.style.display = 'none';
+  pushNota('');
+  if(!pushSoportado()){
+    btn.disabled = true;
+    tx.textContent = 'Notificaciones no disponibles';
+    pushNota(/iphone|ipad/i.test(navigator.userAgent)
+      ? 'En iPhone: instala Kontrol en la pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí.'
+      : 'Este navegador no permite notificaciones. Prueba con Chrome.');
+    return;
+  }
+  btn.disabled = false;
+  if(Notification.permission === 'denied'){
+    tx.textContent = 'Notificaciones bloqueadas';
+    pushNota('Las bloqueaste en este navegador. Actívalas en sus ajustes (candado junto a la dirección → Notificaciones).');
+    return;
+  }
+  try {
+    const sub = Notification.permission === 'granted' ? await suscripcionPush() : null;
+    const est = await pushLlamar({ accion:'estado', endpoint: sub?.endpoint || '' });
+    if(sub && est.suscrito){
+      tx.textContent = 'Notificaciones activas · enviar prueba';
+      fila.style.display = '';
+      pintarPushSiempre(est.siempre);
+    } else {
+      tx.textContent = 'Activar notificaciones';
+      pushNota('Si WhatsApp no puede entregarte un aviso, te llega como notificación.');
+    }
+  } catch(e){
+    tx.textContent = 'Activar notificaciones';
+  }
+}
+function claveBytes(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4);
+  const s = atob((b64 + pad).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+async function activarPush(){
+  if(!pushSoportado()) return;
+  const tx = document.getElementById('push-activar-tx');
+  try {
+    const actual = Notification.permission === 'granted' ? await suscripcionPush() : null;
+    if(actual && document.getElementById('push-siempre-fila').style.display !== 'none'){
+      const r = await pushLlamar({ accion:'probar' });
+      pushNota(r.ok ? '✅ Te mandé una notificación de prueba.' : 'No llegó la prueba. Toca de nuevo "Activar".');
+      return;
+    }
+    tx.textContent = 'Activando…';
+    const permiso = await Notification.requestPermission();
+    if(permiso !== 'granted'){ await pintarPush(); return; }
+    const { clave } = await (await fetch('/api/push')).json();
+    if(!clave) throw new Error('sin clave');
+    const reg = await navigator.serviceWorker.ready;
+    const sub = actual || await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: claveBytes(clave) });
+    await pushLlamar({ accion:'suscribir', suscripcion: sub.toJSON(), agente: navegadorCorto() });
+    await pushLlamar({ accion:'probar' });
+    await pintarPush();
+    pushNota('✅ Listo. Te mandé una notificación de prueba.');
+  } catch(e){
+    console.warn('[push] activar:', e.message);
+    tx.textContent = 'Activar notificaciones';
+    pushNota('❌ No se pudieron activar. Intenta de nuevo.');
+  }
+}
+async function alternarPushSiempre(){
+  const b = document.getElementById('push-siempre');
+  const nuevo = !b.classList.contains('on');
+  pintarPushSiempre(nuevo);
+  try { await pushLlamar({ accion:'preferencia', siempre: nuevo }); currentProfile = { ...(currentProfile||{}), push_siempre: nuevo }; }
+  catch(e){ pintarPushSiempre(!nuevo); toast('❌ No se pudo guardar','var(--red)'); }
+}
+// Tocar una notificación abre su pantalla: con la app abierta llega un mensaje del sw.js;
+// cerrada, se abre con ?abrir=pantalla.
+const PANTALLAS_PUSH = ['inicio','agenda','rutina','pagos','listado','caja'];
+function abrirPantallaDePush(p){
+  if(!currentUser || !PANTALLAS_PUSH.includes(p)) return;
+  document.querySelectorAll('.modal-overlay:not(.hidden)').forEach(m => { if(m.id !== 'modal-ru-dia') hideModal(m.id); });
+  goTab(p);
+}
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', e => { if(e.data?.tipo === 'abrir') abrirPantallaDePush(e.data.pantalla); });
+}
+function revisarAbrirDesdePush(){
+  const p = new URLSearchParams(location.search).get('abrir');
+  if(!p) return;
+  try { history.replaceState(history.state, '', location.pathname); } catch(e){}
+  abrirPantallaDePush(p);
 }
 function pedirCerrarSesion(){
   hideModal('modal-perfil');
@@ -8008,6 +8137,20 @@ async function recargarApp() {
 // el usuario tocó el botón, no la confirmación de que envió el mensaje.
 const WA_AVISAR_HORAS = 48;
 const WA_VENCE_HORAS = 72;
+// Ventana de 24 h desde el último mensaje del usuario (profiles.whatsapp_ultimo_entrante_at).
+const WA_VENTANA_HORAS = 24;
+const WA_BOTON_RENOVAR = { txt:'Renovar', href:'https://wa.me/14155238886?text=join%20biggest-establish', renovar:true };
+const WA_BOTON_ESCRIBIR = { txt:'Escribir', href:'https://wa.me/14155238886?text=Hola' };
+// Al tocar "Escribir" se supone abierta hasta que llegue el mensaje (lo confirma el servidor).
+function escribirAlBot(){
+  currentProfile = { ...(currentProfile||{}), whatsapp_ultimo_entrante_at: new Date().toISOString() };
+  setTimeout(revisarRenovacionWhatsApp, 60 * 1000);
+  actualizarAvisoWhatsApp();
+}
+function botonWa(est, clase){
+  const b = est.boton || WA_BOTON_RENOVAR;
+  return `<a class="${clase}" href="${b.href}" target="_blank" rel="noopener" onclick="${b.renovar ? 'renovarWhatsApp()' : 'escribirAlBot()'}">${b.txt}</a>`;
+}
 
 function fechaHoraCorta(iso){
   const d = new Date(iso);
@@ -8032,6 +8175,17 @@ function estadoWhatsApp(){
     const h = `${faltan} ${faltan === 1 ? 'hora' : 'horas'}`;
     return { clase:'mal', corto:`Vence en ${h}`, texto:`Tu WhatsApp vence en ${h}: renuévalo` };
   }
+  // Ventana de 24 h: fuera de ella WhatsApp no deja que el bot escriba primero.
+  const entrante = currentProfile?.whatsapp_ultimo_entrante_at || null;
+  const horasVentana = entrante ? (Date.now() - new Date(entrante).getTime()) / 3600000 : null;
+  if(horasVentana === null || horasVentana >= WA_VENTANA_HORAS){
+    return { clase:'venc', corto:'Escríbele al bot', texto:'Escríbele al bot para recibir tus avisos por WhatsApp', vencido:true, boton: WA_BOTON_ESCRIBIR };
+  }
+  if(horasVentana >= WA_VENTANA_HORAS - 2){
+    const min = Math.max(1, Math.round((WA_VENTANA_HORAS - horasVentana) * 60));
+    const falta = min >= 60 ? `${Math.round(min/60)} h` : `${min} min`;
+    return { clase:'mal', corto:`Escríbele en ${falta}`, texto:`Escríbele al bot antes de ${falta} para seguir recibiendo tus avisos por WhatsApp`, boton: WA_BOTON_ESCRIBIR };
+  }
   const vence = new Date(new Date(renovado).getTime() + WA_VENCE_HORAS*3600000);
   return { clase:'ok', corto:`Activo hasta ${fmtDiaMes(vence.toLocaleDateString('en-CA',{ timeZone:'America/Bogota' }))}`, largo:`Activo hasta ${fechaHoraCorta(vence.toISOString())}`, texto:'' };
 }
@@ -8047,7 +8201,7 @@ function pintarEstadoWhatsApp(est){
   if(!t) return;
   const cuerpo = `<div class="wa-ic">${icono('wa')}</div><div class="wa-tx"><b>WhatsApp</b><span>${escAttr(est.largo||est.corto)}</span></div>`;
   t.innerHTML = est.clase==='mal' || est.clase==='venc'
-    ? `<div class="wa ${est.clase}">${cuerpo}<a class="b-pri b-renovar" href="https://wa.me/14155238886?text=join%20biggest-establish" target="_blank" rel="noopener" onclick="renovarWhatsApp()">Renovar</a></div>`
+    ? `<div class="wa ${est.clase}">${cuerpo}${botonWa(est, 'b-pri b-renovar')}</div>`
     : `<button type="button" class="wa ${est.clase}" onclick="verEstadoWhatsApp()">${cuerpo}${icono('der')}</button>`;
 }
 // El detalle y el botón de renovar están en Configuración.
@@ -8065,6 +8219,8 @@ function actualizarAvisoWhatsApp(){
   const texto = est.texto, vencido = !!est.vencido;
   pintarEstadoWhatsApp(est);
   document.getElementById('wa-renovar-txt').textContent = texto;
+  const btnAviso = aviso.querySelector('.wa-renovar-btn');
+  if(btnAviso) btnAviso.outerHTML = botonWa(est, 'wa-renovar-btn');
   aviso.classList.toggle('vencido', vencido);
   aviso.style.display = texto ? '' : 'none';
   // Evita dos avisos de WhatsApp a la vez.
@@ -8099,7 +8255,7 @@ async function renovarWhatsApp(){
 // Al volver a la app trae la fecha (pudo renovar en otro aparato) y recalcula el aviso.
 async function revisarRenovacionWhatsApp(){
   if(document.visibilityState !== 'visible' || !currentUser) return;
-  const { data, error } = await supa.from('profiles').select('whatsapp_renovado_at, whatsapp_vencido_at, telefono').eq('id', currentUser.id).single();
+  const { data, error } = await supa.from('profiles').select('whatsapp_renovado_at, whatsapp_vencido_at, whatsapp_ultimo_entrante_at, telefono').eq('id', currentUser.id).single();
   if(!error && data) currentProfile = { ...(currentProfile||{}), ...data };
   actualizarAvisoWhatsApp();
 }
@@ -8296,7 +8452,7 @@ async function onLogin(user) {
   // Esconder overlay cuando los datos reales lleguen. .finally para que se quite también si falla.
   syncPromise
     .catch(e => console.error('sync inicial falló:', e))
-    .finally(() => { if (loadingEl) loadingEl.style.display = 'none'; revisarNovedades(); revisarSelectorInterrumpido(); revisarContactoCompartido(); });
+    .finally(() => { if (loadingEl) loadingEl.style.display = 'none'; revisarNovedades(); revisarSelectorInterrumpido(); revisarContactoCompartido(); revisarAbrirDesdePush(); });
 }
 
 // Una vez por día como máximo. No se espera: abrir la app no depende de esta escritura,

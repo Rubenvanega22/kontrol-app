@@ -6,6 +6,7 @@ const { firmaValida, urlDelWebhook } = require('../lib/twilio-signature');
 const {
   CODIGO_SANDBOX_VENCIDO, perfilPorTelefono, marcarVencido, marcarConectado, liberarAvisos, vaciarCola
 } = require('../lib/whatsapp-estado');
+const { pushDeAvisos } = require('../lib/push');
 
 const ENTREGADO = new Set(['delivered', 'read']);
 const FALLIDO = new Set(['undelivered', 'failed']);
@@ -54,6 +55,13 @@ module.exports = async function handler(req, res) {
     if (aviso) {
       await supabase.from('whatsapp_alerts')
         .update({ estado: vencido ? 'en_espera' : 'fallido', enviado: false, error_code: codigo }).eq('twilio_sid', sid);
+    }
+    // Respaldo: lo que WhatsApp no entregó (63016 fuera de las 24 h, 63015 u otro) sale por push.
+    if (aviso) {
+      const { data: filas } = await supabase.from('whatsapp_alerts')
+        .select('id, tipo, mensaje, items, telefono, estado').eq('twilio_sid', sid);
+      const n = await pushDeAvisos(filas || []).catch(e => { console.error('[twilio-status] push:', e.message); return 0; });
+      if (n) console.log('[twilio-status] por push:', n, 'código', codigo);
     }
     if (vencido && perfil) {
       // Un fallo de un envío anterior a renovar no dice nada de la renovación.

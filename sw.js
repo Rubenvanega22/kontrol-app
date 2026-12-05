@@ -10,7 +10,7 @@
 // El nombre del cache lleva versión: bump CACHE_VERSION cuando cambie la estructura
 // del SW o se quiera invalidar todo lo cacheado.
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = `kontrol-${CACHE_VERSION}`;
 
 // Recursos a pre-cachear en install. Estos son los que bloquean el primer paint.
@@ -115,4 +115,58 @@ self.addEventListener('fetch', (event) => {
       })
     )
   );
+});
+
+// ─── Notificaciones push (respaldo de WhatsApp, lib/push.js) ──────────
+// La notificación trae { titulo, cuerpo, url, tag, acciones, token, enlace }.
+self.addEventListener('push', (event) => {
+  let n = {};
+  try { n = event.data ? event.data.json() : {}; } catch (_) { n = { cuerpo: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(n.titulo || 'Kontrol', {
+    body: n.cuerpo || '',
+    icon: '/icono-192.png',
+    badge: '/icono-192.png',
+    tag: n.tag || undefined,
+    renotify: !!n.tag,
+    actions: (n.acciones || []).slice(0, 2),
+    data: { url: n.url || '/', token: n.token || null, enlace: n.enlace || null }
+  }));
+});
+
+// Abre la app en la pantalla del aviso (o la enfoca si ya estaba abierta).
+async function abrirApp(url) {
+  const destino = new URL(url || '/', self.location.origin);
+  const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const app = abiertas.find((c) => new URL(c.url).origin === self.location.origin);
+  if (app) {
+    app.postMessage({ tipo: 'abrir', pantalla: destino.searchParams.get('abrir') || 'inicio' });
+    return app.focus();
+  }
+  return self.clients.openWindow(destino.href);
+}
+
+// Un botón (Hecho / No hecho / Ya pagué…) marca sin abrir la app y confirma con otra notificación.
+async function responderDesdeNotificacion(datos, r, tag) {
+  let texto = 'No pude guardarlo. Ábrelo en la app.';
+  try {
+    const resp = await fetch('/api/push', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'responder', token: datos.token, r })
+    });
+    const j = await resp.json().catch(() => ({}));
+    texto = j.texto || j.error || texto;
+  } catch (_) {}
+  return self.registration.showNotification('Kontrol', { body: texto, icon: '/icono-192.png', tag, data: { url: datos.url } });
+}
+
+self.addEventListener('notificationclick', (event) => {
+  const n = event.notification;
+  const datos = n.data || {};
+  n.close();
+  if (event.action === 'abrir' && datos.enlace) { event.waitUntil(self.clients.openWindow(datos.enlace)); return; }
+  if ((event.action === '1' || event.action === '2') && datos.token) {
+    event.waitUntil(responderDesdeNotificacion(datos, event.action, n.tag));
+    return;
+  }
+  event.waitUntil(abrirApp(datos.url));
 });

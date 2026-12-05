@@ -6,6 +6,7 @@ const supabase = require('../lib/supabase');
 const { esSistema } = require('../lib/auth');
 const { STATUS_URL, MAX_INTENTOS } = require('../lib/whatsapp-estado');
 const { armarEnvios } = require('../lib/avisos-flujo');
+const { pushDeAvisos } = require('../lib/push');
 
 const UNA_HORA = 3600 * 1000;
 
@@ -42,10 +43,12 @@ module.exports = async function handler(req, res) {
     // Con el sandbox vencido, enviar solo gastaría cupo: el aviso espera a que renueve.
     const telefonos = [...new Set(alertas.map(a => a.telefono).filter(Boolean))];
     const { data: perfiles } = telefonos.length
-      ? await supabase.from('profiles').select('id, telefono, whatsapp_vencido_at').in('telefono', telefonos)
+      ? await supabase.from('profiles').select('id, telefono, whatsapp_vencido_at, push_siempre').in('telefono', telefonos)
       : { data: [] };
     const vencidos = new Set((perfiles || []).filter(p => p.whatsapp_vencido_at).map(p => p.telefono));
     const userPorTel = Object.fromEntries((perfiles || []).map(p => [p.telefono, p.id]));
+    const pushSiempre = new Set((perfiles || []).filter(p => p.push_siempre).map(p => p.telefono));
+    const porPush = [], tambienPush = [];
 
     let enviadas = 0, enEspera = 0;
     const reclamadas = [];
@@ -57,6 +60,7 @@ module.exports = async function handler(req, res) {
       if (vencidos.has(telefono) && alerta.tipo !== 'renovacion_prueba') {
         await supabase.from('whatsapp_alerts').update({ estado: 'en_espera' }).eq('id', alerta.id).eq('estado', 'pendiente');
         enEspera++;
+        porPush.push(alerta);  // con el sandbox vencido, la push es la que avisa
         continue;
       }
 
@@ -94,12 +98,18 @@ module.exports = async function handler(req, res) {
           await supabase.from('whatsapp_alerts')
             .update({ estado: alerta.intentos >= MAX_INTENTOS ? 'fallido' : 'pendiente' })
             .eq('id', alerta.id).eq('estado', 'enviando');
+          if (alerta.intentos >= MAX_INTENTOS) porPush.push(alerta);
         }
+        if (exito && pushSiempre.has(alerta.telefono)) tambienPush.push(alerta);
       }
       if (exito) enviadas += envio.alertas.length;
     }
 
-    return res.json({ ok: true, enviadas, en_espera: enEspera });
+    // Push: respaldo de lo que no salió, y copia para quien la pidió siempre.
+    const push = (await pushDeAvisos(porPush).catch(e => { console.error('[send-whatsapp] push:', e.message); return 0; }))
+      + (await pushDeAvisos(tambienPush, { porFallo: false }).catch(e => { console.error('[send-whatsapp] push siempre:', e.message); return 0; }));
+
+    return res.json({ ok: true, enviadas, en_espera: enEspera, push });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }

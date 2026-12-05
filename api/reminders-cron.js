@@ -571,6 +571,57 @@ async function modoTopes() {
   return { alertas };
 }
 
+// ─── Mantener abierta la ventana de 24 h de WhatsApp ────────────────
+// Fuera de las 24 h desde su último mensaje, Twilio rechaza los avisos (63016). Unas 22 h
+// después, si no ha vuelto a escribir, se le pide que responda cualquier cosa. Uno por día
+// como máximo; si la hora cae de noche (10 pm a 6 am Colombia), sale antes, a las 9:30 pm.
+const VENTANA_MS = 24 * 3600 * 1000;
+const AVISO_VENTANA_MS = 22 * 3600 * 1000;
+const TEXTO_VENTANA = 'Responde cualquier cosa para seguir recibiendo tus avisos mañana 👍';
+
+function horaDelAvisoVentana(ultimoMs) {
+  const objetivo = ultimoMs + AVISO_VENTANA_MS;
+  const hora = Number(new Date(objetivo).toLocaleTimeString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'America/Bogota' }));
+  if (hora >= 6 && hora < 22) return objetivo;
+  // De noche: a las 9:30 pm Colombia antes de esa hora, si ya pasaron 12 h desde su mensaje.
+  const dia = colombiaDateString(new Date(objetivo - (hora < 6 ? 24 * 3600 * 1000 : 0)));
+  const antes = new Date(`${dia}T21:30:00-05:00`).getTime();
+  return antes - ultimoMs >= 12 * 3600 * 1000 ? antes : objetivo;
+}
+
+async function modoVentana() {
+  const ahora = Date.now();
+  const { data, error } = await supabase.from('profiles')
+    .select('id, telefono, whatsapp_ultimo_entrante_at, whatsapp_ventana_aviso_at, whatsapp_vencido_at')
+    .not('telefono', 'is', null)
+    .gte('whatsapp_ultimo_entrante_at', new Date(ahora - VENTANA_MS + 10 * 60 * 1000).toISOString())
+    .lte('whatsapp_ultimo_entrante_at', new Date(ahora - 12 * 3600 * 1000).toISOString());
+  if (error) { console.error('[reminders-cron ventana] query error:', error.message); return { error: error.message }; }
+  let alertas = 0;
+  for (const p of data || []) {
+    if (p.whatsapp_vencido_at) continue;   // con el sandbox vencido no llega nada
+    const ultimo = new Date(p.whatsapp_ultimo_entrante_at).getTime();
+    const avisado = p.whatsapp_ventana_aviso_at ? new Date(p.whatsapp_ventana_aviso_at).getTime() : 0;
+    if (avisado > ultimo || ahora - avisado < 20 * 3600 * 1000) continue;  // ya se pidió
+    if (ahora < horaDelAvisoVentana(ultimo)) continue;
+    // Reclamo optimista: dos ticks a la vez no lo mandan dos veces.
+    let q = supabase.from('profiles').update({ whatsapp_ventana_aviso_at: new Date(ahora).toISOString() }).eq('id', p.id);
+    q = p.whatsapp_ventana_aviso_at ? q.eq('whatsapp_ventana_aviso_at', p.whatsapp_ventana_aviso_at) : q.is('whatsapp_ventana_aviso_at', null);
+    const { data: ok } = await q.select('id');
+    if (!ok?.length) continue;
+    const { error: e2 } = await supabase.from('whatsapp_alerts').insert({
+      tipo: 'ventana_recordatorio', mensaje: TEXTO_VENTANA, telefono: p.telefono, enviado: false
+    });
+    if (e2) {
+      console.error('[reminders-cron ventana] insert error:', e2.message);
+      await supabase.from('profiles').update({ whatsapp_ventana_aviso_at: p.whatsapp_ventana_aviso_at }).eq('id', p.id);
+      continue;
+    }
+    alertas++;
+  }
+  return { alertas };
+}
+
 // ─── Confirmar una renovación de WhatsApp ───────────────────────────
 // Twilio atiende el join sin avisar, así que tocar "Renovar" no prueba que se haya enviado.
 // Un solo mensaje lo confirma: si se entrega, /api/twilio-status quita el aviso rojo y
@@ -633,6 +684,7 @@ module.exports = async function handler(req, res) {
       if (force === 'limites')       results.limites       = await modoLimites();
       if (force === 'topes')         results.topes         = await modoTopes();
       if (force === 'mensajes')      results.mensajes      = await modoMensajes();
+      if (force === 'ventana')       results.ventana       = await modoVentana();
     } else {
       // Rolling cada tick (cron-job.org cada 1 min): lo que sale a una hora exacta va primero.
       // Un fallo en las rutinas no debe dejar sin enviar los demás avisos.
@@ -645,6 +697,7 @@ module.exports = async function handler(req, res) {
       results.h1  = await modoUnaHoraAntes();
       results.propios = await modoAvisosPropios();
       results.renovaciones = await modoRenovaciones();
+      results.ventana = await modoVentana().catch(e => ({ error: e.message }));
       results.limites = await modoLimites();
       results.topes = await modoTopes();
       // Resumen de agenda: una vez al día a las 8am Col.
@@ -673,3 +726,6 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: error.message });
   }
 };
+
+// Para las pruebas (pruebas/probar-push.js).
+module.exports.horaDelAvisoVentana = horaDelAvisoVentana;

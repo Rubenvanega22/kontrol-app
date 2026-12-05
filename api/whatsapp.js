@@ -113,7 +113,7 @@ async function findUserByPhone(rawFrom) {
   const phone = normalizePhone(rawFrom);
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, telefono')
+    .select('id, telefono, whatsapp_ultimo_entrante_at')
     .eq('telefono', phone)
     .maybeSingle();
   if (error) console.error('[whatsapp] findUserByPhone error:', error.message);
@@ -124,7 +124,7 @@ async function findUserByPhone(rawFrom) {
   const ultimos10 = phone.replace(/\D/g, '').slice(-10);
   if (ultimos10.length === 10) {
     const { data: parecidos, error: e2 } = await supabase
-      .from('profiles').select('id, telefono').like('telefono', `%${ultimos10}`).limit(2);
+      .from('profiles').select('id, telefono, whatsapp_ultimo_entrante_at').like('telefono', `%${ultimos10}`).limit(2);
     if (e2) console.error('[whatsapp] findUserByPhone respaldo error:', e2.message);
     if (parecidos && parecidos.length === 1) return parecidos[0];
   }
@@ -945,8 +945,17 @@ module.exports = async function handler(req, res) {
   }
 
   const phone = normalizePhone(from);
+  // Cada mensaje abre la ventana de 24 h en que el bot puede escribir sin plantilla.
+  const entranteAntes = usuario.whatsapp_ultimo_entrante_at || null;
+  await marcarEntrante(usuario.id);
 
   try {
+    // Respuesta al "Responde cualquier cosa para seguir recibiendo tus avisos": solo se agradece.
+    if (text && numMedia === 0 && await respondeVentana(phone, text, entranteAntes)) {
+      await sendTwilio(from, '👍 Listo, mañana te siguen llegando tus avisos por WhatsApp.');
+      return twimlOk(res);
+    }
+
     // ─── Ubicación entrante: preempte cualquier estado o flujo. ──
     // El pin es una acción explícita; debe tener prioridad sobre flujos
     // anteriores (ej. usuario abandonó un payment_date y mandó un lugar).
@@ -1343,6 +1352,25 @@ async function aplicarRespuestaEvento(userId, eventId, titulo, num) {
     .eq('id', eventId).eq('user_id', userId);
   if (error) console.warn('[whatsapp] event_1h opt-out error:', error.message);
   return `👍 OK, no te aviso de nuevo sobre *${titulo}*.`;
+}
+
+// ─── Ventana de 24 h de WhatsApp ────────────────────────────────
+// Fuera de ella Twilio rechaza (63016) todo mensaje que no sea plantilla. El cron manda
+// "Responde cualquier cosa…" unas 22 h después del último mensaje (api/reminders-cron.js).
+async function marcarEntrante(userId) {
+  const { error } = await supabase.from('profiles').update({ whatsapp_ultimo_entrante_at: new Date().toISOString() }).eq('id', userId);
+  if (error) console.warn('[whatsapp] marcar entrante:', error.message);
+}
+// ¿Lo último que le mandamos fue el recordatorio de la ventana, y no ha escrito desde entonces?
+// Una respuesta corta ("ok", "sí", "listo") es para él: no debe marcar un pago ni una rutina.
+async function respondeVentana(phone, text, entranteAntes) {
+  if (text.trim().split(/\s+/).length > 4) return false;
+  const { data, error } = await supabase.from('whatsapp_alerts').select('tipo, ultimo_intento_at')
+    .eq('telefono', phone).in('estado', ['aceptado', 'entregado'])
+    .order('ultimo_intento_at', { ascending: false }).limit(1);
+  if (error || !data?.length || data[0].tipo !== 'ventana_recordatorio') return false;
+  const enviado = new Date(data[0].ultimo_intento_at).getTime();
+  return Date.now() - enviado < 6 * 3600 * 1000 && (!entranteAntes || new Date(entranteAntes).getTime() < enviado);
 }
 
 // ─── Varios avisos a la vez (lib/avisos-flujo.js) ───────────────
