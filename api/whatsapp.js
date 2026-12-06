@@ -1378,8 +1378,19 @@ function depsAvisos(phone) {
   return {
     saveState, clearState,
     // Una pregunta de Ana más nueva que el aviso se queda con su "sí" o su número.
-    anaPregunta: () => anaEsperaRespuesta(phone, t => String(t || '').includes('?'))
+    anaPregunta: () => anaEsperaRespuesta(phone, t => String(t || '').includes('?')),
+    textoCitado
   };
+}
+// El texto de un mensaje del bot por su SID (respuesta citada que no está entre los avisos).
+async function textoCitado(sid) {
+  if (!TWILIO_SID || !TWILIO_TOKEN || !/^(SM|MM)[0-9a-f]{32}$/i.test(String(sid))) return null;
+  try {
+    const auth = Buffer.from(`${TWILIO_SID}:${TWILIO_TOKEN}`).toString('base64');
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages/${sid}.json`, { headers: { Authorization: `Basic ${auth}` } });
+    if (!r.ok) { console.warn('[whatsapp] texto citado:', r.status); return null; }
+    return (await r.json()).body || null;
+  } catch (e) { console.warn('[whatsapp] texto citado:', e.message); return null; }
 }
 async function enviarAviso(userId, phone, from, entrada, r) {
   const sid = await sendTwilio(from, r.texto);

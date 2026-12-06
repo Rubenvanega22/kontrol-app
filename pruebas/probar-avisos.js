@@ -263,13 +263,14 @@ const red = texto => F.redDeAvisos(U, TEL, texto, estado(), deps);
     envios = await F.armarEnvios([porEnviar([i.Creatina])], { [TEL]: U });
     assert.strictEqual(envios[0].grupo, null);
   });
-  await prueba('a más de 5 minutos, o atrasado más de una hora, sale solo', async () => {
+  await prueba('a más de 5 minutos sale solo; un atrasado se junta con lo nuevo', async () => {
     const i = sembrar({ rutinas: [{ nombre: 'Gimnasio' }, { nombre: 'Creatina' }, { nombre: 'Leer' }] });
     enviado([i.Gimnasio], { hora: '07:54' });
     let envios = await F.armarEnvios([porEnviar([i.Creatina])], { [TEL]: U });
     assert.strictEqual(envios[0].grupo, null);
     envios = await F.armarEnvios([porEnviar([i.Creatina], { hora: '06:30' }), porEnviar([i.Leer])], { [TEL]: U });
-    assert.deepStrictEqual(envios.map(e => e.grupo), [null, null]);
+    assert.strictEqual(envios.length, 1);
+    assert.ok(envios[0].texto.startsWith('📋 Tenías 2 avisos pendientes:\nA) Creatina\nB) Leer'), envios[0].texto);
   });
   await prueba('a las 8 pm: rutinas con letras y las horas del proyecto aparte', async () => {
     const i = sembrar({ rutinas: [{ nombre: 'Gimnasio' }, { nombre: 'Minoxidin', tomas: 2 }, { nombre: 'Excelente', tipo: 'proyecto' }] });
@@ -442,6 +443,101 @@ const red = texto => F.redDeAvisos(U, TEL, texto, estado(), deps);
     assert.ok(r.texto.startsWith('🤔 No supe a qué aviso respondes. Pendientes: A) Minoxidin (1 de 2)'), r.texto);
     const r2 = await responder('B1');
     assert.ok(r2.texto.startsWith('✅ Minoxidin (2 de 2) hecho'), r2.texto);
+  });
+
+  // ─── 6. Atrasados: la prueba real del 5-dic ─────────────────
+  // Fallaron por 63016 en la mañana (antes de "avisos juntos": sin items) y salieron a las
+  // 7:38 pm, cuando escribió "Hola": uno por uno, y el pago citado no se reconoció.
+  console.log('\n6. Avisos atrasados (prueba real del 5-dic)');
+  const legado = (tipo, mensaje, hora, extra = {}) => {
+    const fila = { id: siguienteId++, tipo, telefono: TEL, mensaje, enviado: false, estado: 'enviando', items: [], created_at: iso(hora), intentos: 2, ...extra };
+    tablas.whatsapp_alerts.push(fila);
+    return fila;
+  };
+  const real5dic = () => {
+    const i = sembrar({ rutinas: [{ nombre: 'GYM' }, { nombre: 'creatina' }, { nombre: 'minoxidin', tomas: 2 }], pagos: ['Eps ludfy', 'EPS', 'Miguel'] });
+    const filas = [
+      legado('rutina_aviso', '⏰ Recuerda: GYM. Responde 1 cuando lo hagas, 2 si no lo hiciste, 3 si lo harás más tarde', '05:30'),
+      legado('rutina_aviso', '⏰ Recuerda: creatina. Responde 1 cuando lo hagas, 2 si no lo hiciste, 3 si lo harás más tarde', '08:00'),
+      legado('rutina_aviso', '⏰ Recuerda: minoxidin (1 de 2). Responde 1 cuando lo hagas, 2 si no lo hiciste, 3 si lo harás más tarde', '08:00'),
+      legado('pago_recordatorio', '🔔 *Eps ludfy* por $ 130.000 venció el 2026-12-04 y sigue pendiente.\n\n¿Lo pagaste?\n\n1️⃣ Sí, ya está pagado\n2️⃣ No, lo aplazaré', '08:00'),
+      legado('pago_recordatorio', '🔔 *Miguel* por $ 200.000 venció el 2026-12-04 y sigue pendiente.\n\n¿Lo pagaste?', '08:00'),
+      legado('recordatorio_15min', '🕐 *En 15 min:* Comprar ropa niños a las 3:00 pm', '14:45')
+    ];
+    return { i, filas };
+  };
+  await prueba('al reabrirse WhatsApp: UN mensaje "Tenías 5 avisos pendientes" con letras', async () => {
+    const { filas } = real5dic();
+    alas('19:38');
+    const envios = await F.armarEnvios(filas, { [TEL]: U });
+    const grupo = envios.filter(e => e.texto);
+    assert.strictEqual(grupo.length, 1, 'un solo mensaje');
+    assert.strictEqual(grupo[0].texto.split('\n\n')[0],
+      '📋 Tenías 5 avisos pendientes:\nA) GYM\nB) creatina\nC) minoxidin (1 de 2)\nD) Pago Eps ludfy\nE) Pago Miguel');
+    assert.ok(grupo[0].texto.includes('Responde: '), grupo[0].texto);
+    assert.strictEqual(grupo[0].alertas.length, 5, 'el sid queda en los 5 avisos');
+    assert.ok(!grupo[0].grupo.some(x => x.nombre === 'EPS'), '"Eps ludfy" no es el pago "EPS"');
+    assert.deepStrictEqual(envios.filter(e => e.descartar).map(e => e.alertas[0].tipo), ['recordatorio_15min'], 'el "en 15 min" ya pasó');
+    assert.ok(!envios.some(e => !e.texto && !e.descartar), 'nada sale suelto');
+    alas('08:00');
+  });
+  await prueba('lo ya marcado (por la notificación) y las rutinas de otro día no se reenvían', async () => {
+    const { i, filas } = real5dic();
+    tablas.rutina_dias.find(d => d.rutina_id === i.GYM.rutina_id).estado = 'hecha';       // botón "Hecho" de la push
+    tablas.payments.find(p => p.nombre === 'Miguel').status = 'pagado';
+    tablas.rutina_dias.push({ rutina_id: i.creatina.rutina_id, user_id: U, fecha: '2026-12-04', toma: 1, estado: null });
+    const ayer = porEnviar([{ ...i.creatina, fecha: '2026-12-04' }], { hora: '20:00' });
+    ayer.created_at = iso('20:00', '2026-12-04');
+    alas('19:38');
+    const envios = await F.armarEnvios([...filas, ayer], { [TEL]: U });
+    const grupo = envios.find(e => e.texto);
+    assert.strictEqual(grupo.texto.split('\n\n')[0], '📋 Tenías 3 avisos pendientes:\nA) creatina\nB) minoxidin (1 de 2)\nC) Pago Eps ludfy');
+    const fuera = envios.filter(e => e.descartar).map(e => e.alertas[0]);
+    assert.deepStrictEqual(fuera.map(a => a.mensaje.slice(0, 16)).sort(),
+      ['MENSAJE rutina_a', '⏰ Recuerda: GYM.', '🔔 *Miguel* por ', '🕐 *En 15 min:* '].sort());
+    alas('08:00');
+  });
+  await prueba('un solo atrasado que sigue pendiente sale solo, con sus items guardados', async () => {
+    const i = sembrar({ pagos: ['Eps ludfy'] });
+    const f = legado('pago_recordatorio', '🔔 *Eps ludfy* por $ 130.000 venció el 2026-12-04 y sigue pendiente.', '08:00');
+    alas('19:38');
+    const [e] = await F.armarEnvios([f], { [TEL]: U });
+    assert.deepStrictEqual([e.texto, e.grupo, e.items.map(x => x.id)], [null, null, [i['Eps ludfy'].id]]);
+    alas('08:00');
+  });
+  await prueba('citar el aviso del pago (sin items) y responder 1: lo reconoce por su texto', async () => {
+    const i = sembrar({ rutinas: [{ nombre: 'GYM' }], pagos: ['Eps ludfy', 'EPS'] });
+    const f = enviado([], { sid: 'SMluffy', tipo: 'pago_recordatorio' });
+    f.mensaje = '🔔 *Eps ludfy* por $ 130.000 venció el 2026-12-04 y sigue pendiente.\n\n¿Lo pagaste?';
+    enviado([i.GYM], { sid: 'SMgym', hora: '08:01' });
+    const r = await responder('1', 'SMluffy');
+    assert.ok(r.texto.startsWith('✅ Pago Eps ludfy pagado'), r.texto);
+    assert.strictEqual(tablas.payments.find(p => p.nombre === 'Eps ludfy').status, 'pagado');
+    assert.strictEqual(tablas.payments.find(p => p.nombre === 'EPS').status, 'pendiente');
+    assert.strictEqual(estadoRutina('GYM'), null, 'el GYM no se tocó');
+  });
+  await prueba('citar un mensaje que no está entre los avisos: se lee su texto en Twilio', async () => {
+    const i = sembrar({ rutinas: [{ nombre: 'minoxidin', tomas: 2 }, { nombre: 'creatina' }] });
+    const pedidos = [];
+    const conTwilio = { ...deps, textoCitado: async sid => { pedidos.push(sid); return '🌙 Te falta marcar hoy:\n• creatina\n• minoxidin (2 de 2)'; } };
+    const r = await F.responderAvisos(U, TEL, 'minoxidin 1', estado(), 'SMdesconocido', conTwilio);
+    assert.deepStrictEqual(pedidos, ['SMdesconocido']);
+    assert.ok(r.texto.startsWith('✅ minoxidin (2 de 2) hecho'), r.texto);
+    assert.strictEqual(estadoRutina('minoxidin (2 de 2)'), 'hecha');
+    assert.strictEqual(estadoRutina('minoxidin (1 de 2)'), null);
+    assert.strictEqual(estadoRutina('creatina'), null);
+    void i;
+  });
+  await prueba('citar el mensaje "Tenías N avisos" con A1 D1: marca esos y dice qué sigue', async () => {
+    const { filas } = real5dic();
+    alas('19:38');
+    const [g] = (await F.armarEnvios(filas, { [TEL]: U })).filter(e => e.texto);
+    for (const a of g.alertas) Object.assign(tablas.whatsapp_alerts.find(x => x.id === a.id), { estado: 'aceptado', twilio_sid: 'SMgrupo', grupo: g.grupo, ultimo_intento_at: iso('19:38') });
+    alas('19:40');
+    const r = await responder('A1 D1', 'SMgrupo');
+    assert.ok(r.texto.startsWith('✅ GYM hecho · ✅ Pago Eps ludfy pagado · creatina, minoxidin (1 de 2) y Pago Miguel siguen pendientes'), r.texto);
+    assert.ok(r.texto.includes('sigue'), r.texto);
+    alas('08:00');
   });
 
   console.log(`\n${pasadas} pruebas pasaron${process.exitCode ? ' (HAY FALLOS)' : ''}.`);

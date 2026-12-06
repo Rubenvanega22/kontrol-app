@@ -75,8 +75,15 @@ module.exports = async function handler(req, res) {
 
     // Los avisos que se pueden responder y salen a la vez van en un solo mensaje con letras.
     const envios = await armarEnvios(reclamadas, userPorTel);
+    let descartadas = 0;
     for (const envio of envios) {
       const primera = envio.alertas[0];
+      // Atrasado que ya no sirve: respondido (también por la notificación) o de otro día.
+      if (envio.descartar) {
+        await supabase.from('whatsapp_alerts').update({ estado: 'descartado' }).eq('id', primera.id).eq('estado', 'enviando');
+        descartadas++;
+        continue;
+      }
       const texto = envio.texto || textoAviso(primera);
       let sid = null, exito = false;
       if (process.env.TWILIO_ACCOUNT_SID) {
@@ -92,7 +99,7 @@ module.exports = async function handler(req, res) {
       for (const alerta of envio.alertas) {
         if (exito) {
           await supabase.from('whatsapp_alerts')
-            .update({ enviado: true, estado: 'aceptado', twilio_sid: sid, grupo: envio.grupo })
+            .update({ enviado: true, estado: 'aceptado', twilio_sid: sid, grupo: envio.grupo, ...(envio.items ? { items: envio.items } : {}) })
             .eq('id', alerta.id).eq('estado', 'enviando');
         } else {
           await supabase.from('whatsapp_alerts')
@@ -109,7 +116,7 @@ module.exports = async function handler(req, res) {
     const push = (await pushDeAvisos(porPush).catch(e => { console.error('[send-whatsapp] push:', e.message); return 0; }))
       + (await pushDeAvisos(tambienPush, { porFallo: false }).catch(e => { console.error('[send-whatsapp] push siempre:', e.message); return 0; }));
 
-    return res.json({ ok: true, enviadas, en_espera: enEspera, push });
+    return res.json({ ok: true, enviadas, en_espera: enEspera, descartadas, push });
   } catch (error) {
     return res.status(500).json({ error: error.message });
   }
