@@ -1,4 +1,7 @@
-// /api/whatsapp.js — Webhook entrante de Twilio WhatsApp
+// /api/whatsapp.js — El bot de WhatsApp. Webhook entrante de Twilio (sandbox, respaldo) y
+// atenderMensaje(), que también usa /api/wa-meta para el número de Meta (lib/wa-meta.js).
+// Cada respuesta sale por el canal del que vino el mensaje: `from` empieza con
+// "whatsapp:" (Twilio) o "meta:" (Meta).
 //
 // Twilio envía POST x-www-form-urlencoded con:
 //   From="whatsapp:+57...", Body="texto", NumMedia="0|1",
@@ -36,6 +39,7 @@ const {
 } = require('../lib/mensaje-programado-flujo');
 const { responderRutina, crearRutina, ESPERAS: RUTINA_ESPERAS, ESPERA_HORA: RUTINA_HORA } = require('../lib/rutinas-flujo');
 const Avisos = require('../lib/avisos-flujo');
+const Meta = require('../lib/wa-meta');
 
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN;
@@ -98,13 +102,26 @@ async function fetchTwilioMedia(url) {
   return Buffer.from(await r.arrayBuffer());
 }
 
+// ─── Canal: Twilio o Meta, según de dónde vino el mensaje ─────
+const esCanalMeta = (from) => String(from || '').startsWith(Meta.PREFIJO);
+// Devuelve el id del mensaje enviado (sid de Twilio o id de Meta), o null.
+async function enviarWa(to, body) {
+  if (esCanalMeta(to)) return Meta.enviarTexto(Meta.sinPrefijo(to), body);
+  return sendTwilio(to, body);
+}
+// La foto o el audio: enlace de Twilio o "meta:<id>" de Meta (así queda guardado en los estados).
+async function bajarMedia(ref) {
+  if (Meta.esRefMeta(ref)) return Meta.bajarMedia(Meta.sinPrefijo(ref));
+  return fetchTwilioMedia(ref);
+}
+
 // ─── Resolver usuario por número de WhatsApp ──────────────────
 // Twilio a veces entrega From con "+" literal en el body URL-encoded; el
 // parser de form-urlencoded lo decodifica como espacio, así que recibimos
 // "whatsapp: 573024087608" en vez de "whatsapp:+573024087608". Re-prefijamos
 // "+" si falta para que el match contra profiles.telefono (E.164) no falle.
 function normalizePhone(rawFrom) {
-  let phone = rawFrom.replace(/^whatsapp:/, '').trim();
+  let phone = rawFrom.replace(/^(whatsapp|meta):/, '').trim();
   if (phone && !phone.startsWith('+')) phone = '+' + phone;
   return phone;
 }
@@ -389,7 +406,7 @@ async function leerFoto(mediaUrl, mediaCt, lector) {
   const tipo = String(mediaCt).split(';')[0].trim().toLowerCase();
   if (!FOTO_TIPOS.includes(tipo)) return { error: 'No pude abrir ese tipo de imagen. Mándala como foto normal de WhatsApp.' };
   let buf;
-  try { buf = await fetchTwilioMedia(mediaUrl); }
+  try { buf = await bajarMedia(mediaUrl); }
   catch (e) {
     console.error('[whatsapp] foto: descarga falló:', e.message);
     return { error: 'No pude descargar la foto. Intenta de nuevo.' };
@@ -521,7 +538,7 @@ async function prepararFactura(userId, phone, f, mediaUrl, mediaCt) {
 // soportes guarda rutas, no URLs: el bucket es privado.
 async function adjuntarFoto(userId, tabla, id, ctx) {
   try {
-    const buf = await fetchTwilioMedia(ctx.media_url);
+    const buf = await bajarMedia(ctx.media_url);
     const tipo = String(ctx.media_ct).split(';')[0].trim().toLowerCase();
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[tipo];
     if (!ext) throw new Error('tipo no admitido: ' + tipo);
@@ -903,7 +920,8 @@ async function procesarUbicacion(userId, phone, lat, lng, label, address, captio
   return `📍 Recibí tu ubicación. ¿Con qué nombre la guardo? (responde solo el nombre)${labelHint}\nSi querías buscar algo cerca, dime qué (ej. "una droguería").`;
 }
 
-// ─── Handler principal ────────────────────────────────────────
+// ─── Handler principal (Twilio) ───────────────────────────────
+// Los mensajes de Meta entran por /api/wa-meta y llegan a atenderMensaje con la misma forma.
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return twimlOk(res, 405);
 
@@ -913,47 +931,51 @@ module.exports = async function handler(req, res) {
     return twimlOk(res, 403);
   }
 
-  const from = req.body?.From || '';
-  const text = (req.body?.Body || '').trim();
-  const numMedia = parseInt(req.body?.NumMedia || '0', 10);
-  const mediaUrl = req.body?.MediaUrl0;
-  const mediaCt = req.body?.MediaContentType0 || '';
+  const b = req.body || {};
   // Ubicación: Twilio manda Latitude/Longitude/MessageType='location' cuando
   // el usuario comparte un pin. NumMedia=0 (no es media). Address/Label son
   // opcionales (Address solo si WhatsApp resolvió, Label solo en rich locations).
-  const messageType = req.body?.MessageType || '';
-  const latRaw = req.body?.Latitude;
-  const lngRaw = req.body?.Longitude;
-  const locAddress = req.body?.Address || '';
-  const locLabel = req.body?.Label || '';
   // Respuesta citada (deslizar o "Responder" en WhatsApp): el sid del mensaje citado.
-  const citadoSid = req.body?.OriginalRepliedMessageSid || '';
+  await atenderMensaje({
+    from: b.From || '', text: (b.Body || '').trim(), numMedia: parseInt(b.NumMedia || '0', 10),
+    mediaUrl: b.MediaUrl0, mediaCt: b.MediaContentType0 || '', messageType: b.MessageType || '',
+    lat: b.Latitude, lng: b.Longitude, address: b.Address || '', label: b.Label || '',
+    citadoSid: b.OriginalRepliedMessageSid || ''
+  });
+  return twimlOk(res);
+};
+
+// Un mensaje entrante, venga de Twilio ("whatsapp:+57…") o de Meta ("meta:+57…"):
+// las respuestas salen por el mismo canal porque van a `from`.
+async function atenderMensaje(m) {
+  const { from, text, numMedia, mediaUrl, mediaCt, messageType, citadoSid } = m;
+  const latRaw = m.lat, lngRaw = m.lng, locAddress = m.address || '', locLabel = m.label || '';
 
   console.log('[whatsapp] in:', {
-    hasText: !!text, numMedia, mediaCt,
+    canal: esCanalMeta(from) ? 'meta' : 'twilio', hasText: !!text, numMedia, mediaCt,
     messageType, hasLatLng: !!(latRaw && lngRaw), citado: !!citadoSid
   });
 
   // Sin From no hay nada que hacer.
-  if (!from) return twimlOk(res);
+  if (!from) return;
 
   const usuario = await findUserByPhone(from);
   if (!usuario) {
-    await sendTwilio(from,
+    await enviarWa(from,
       'Tu número no está vinculado a Kontrol. Agrégalo en la app: ⚙️ Configuración → Mi perfil.');
-    return twimlOk(res);
+    return;
   }
 
   const phone = normalizePhone(from);
   // Cada mensaje abre la ventana de 24 h en que el bot puede escribir sin plantilla.
   const entranteAntes = usuario.whatsapp_ultimo_entrante_at || null;
-  await marcarEntrante(usuario.id);
+  await marcarEntrante(usuario.id, from);
 
   try {
     // Respuesta al "Responde cualquier cosa para seguir recibiendo tus avisos": solo se agradece.
     if (text && numMedia === 0 && await respondeVentana(phone, text, entranteAntes)) {
-      await sendTwilio(from, '👍 Listo, mañana te siguen llegando tus avisos por WhatsApp.');
-      return twimlOk(res);
+      await enviarWa(from, '👍 Listo, mañana te siguen llegando tus avisos por WhatsApp.');
+      return;
     }
 
     // ─── Ubicación entrante: preempte cualquier estado o flujo. ──
@@ -963,8 +985,8 @@ module.exports = async function handler(req, res) {
       const lat = parseFloat(latRaw);
       const lng = parseFloat(lngRaw);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-        await sendTwilio(from, '⚠️ No pude leer las coordenadas de la ubicación.');
-        return twimlOk(res);
+        await enviarWa(from, '⚠️ No pude leer las coordenadas de la ubicación.');
+        return;
       }
       // Un pin con Label es un sitio elegido en el mapa, no donde está la persona.
       if (!locLabel) await guardarUbicacionActual(usuario.id, lat, lng);
@@ -973,12 +995,12 @@ module.exports = async function handler(req, res) {
       if (pendiente) {
         const respuesta = await buscarCerca(usuario.id, { lat, lng }, pendiente);
         await guardarTurno(usuario.id, phone, '[Ubicación]', respuesta);
-        await sendTwilio(from, respuesta);
-        return twimlOk(res);
+        await enviarWa(from, respuesta);
+        return;
       }
       const respuesta = await procesarUbicacion(usuario.id, phone, lat, lng, locLabel, locAddress, text);
-      await sendTwilio(from, respuesta);
-      return twimlOk(res);
+      await enviarWa(from, respuesta);
+      return;
     }
 
     // ─── PRIMER PASO: ¿es respuesta a un flujo multi-turno? ──────
@@ -987,63 +1009,63 @@ module.exports = async function handler(req, res) {
       let estado = await loadState(phone);
       // Avisos: la respuesta citada, una duda abierta o el mensaje con letras.
       const aviso = await respuestaAvisos(usuario.id, phone, from, text, estado, citadoSid);
-      if (aviso) return twimlOk(res);
+      if (aviso) return;
       // Un mensaje programado a medias: su respuesta va primero. Si no era para él, se
       // cierra y devuelve el estado que había antes (una factura, un comprobante…).
       if (estado?.awaiting === MENSAJE_ESPERA) {
         const r = await responderMensajeProgramado(usuario.id, phone, text, estado);
         if (r) {
           await guardarTurno(usuario.id, phone, text, r);
-          await sendTwilio(from, r);
-          return twimlOk(res);
+          await enviarWa(from, r);
+          return;
         }
         estado = await loadState(phone);
       }
       if (estado?.awaiting === DONDE_COMPRO_QUE) {
         const r = await responderDondeComproQue(usuario.id, phone, text);
         if (r) {
-          await sendTwilio(from, r);
-          return twimlOk(res);
+          await enviarWa(from, r);
+          return;
         }
         estado = null;
       }
       // Rutina diaria: va antes que los pagos porque, con las dos pendientes, pregunta cuál.
       const rutina = await mensajeRutina(usuario.id, phone, text, estado);
       if (rutina) {
-        await sendTwilio(from, rutina);
-        return twimlOk(res);
+        await enviarWa(from, rutina);
+        return;
       }
       if (RUTINA_ESPERAS.includes(estado?.awaiting)) estado = await loadState(phone);
       const flujo = await despacharRespuestaPago(usuario.id, phone, text, estado);
       if (flujo) {
-        await sendTwilio(from, flujo);
-        return twimlOk(res);
+        await enviarWa(from, flujo);
+        return;
       }
       const mensaje = await mensajeProgramado(usuario.id, phone, text);
       if (mensaje) {
-        await sendTwilio(from, mensaje);
-        return twimlOk(res);
+        await enviarWa(from, mensaje);
+        return;
       }
       const compra = await dondeComproSinFoto(usuario.id, phone, text);
       if (compra) {
-        await sendTwilio(from, compra);
-        return twimlOk(res);
+        await enviarWa(from, compra);
+        return;
       }
       // Red final: lo que parece respuesta a un aviso no se pierde en la IA.
-      if (await redAvisos(usuario.id, phone, from, text)) return twimlOk(res);
+      if (await redAvisos(usuario.id, phone, from, text)) return;
     }
 
     // ─── Fallback: procesamiento normal ──────────────────────────
     let respuesta;
     if (numMedia > 0 && mediaUrl && mediaCt.startsWith('audio/')) {
-      const buf = await fetchTwilioMedia(mediaUrl);
+      const buf = await bajarMedia(mediaUrl);
       const texto = await transcribirAudio(buf, mediaCt, usuario.id);
       if (!texto) {
         respuesta = 'No pude entender el audio, intenta de nuevo.';
       } else {
         console.log('[whatsapp] audio transcrito, longitud=', texto.length);
         let estado = await loadState(phone);
-        if (await respuestaAvisos(usuario.id, phone, from, texto, estado, citadoSid)) return twimlOk(res);
+        if (await respuestaAvisos(usuario.id, phone, from, texto, estado, citadoSid)) return;
         let flujo = null;
         if (estado?.awaiting === MENSAJE_ESPERA) {
           flujo = await responderMensajeProgramado(usuario.id, phone, texto, estado);
@@ -1063,7 +1085,7 @@ module.exports = async function handler(req, res) {
         }
         if (!flujo) flujo = await mensajeProgramado(usuario.id, phone, texto);
         if (!flujo) flujo = await dondeComproSinFoto(usuario.id, phone, texto);
-        if (!flujo && await redAvisos(usuario.id, phone, from, texto)) return twimlOk(res);
+        if (!flujo && await redAvisos(usuario.id, phone, from, texto)) return;
         respuesta = flujo || ((await procesarConIA(usuario.id, phone, texto)) + await Avisos.recordarDuda(phone));
       }
     } else if (numMedia > 0 && mediaUrl && mediaCt.startsWith('image/')) {
@@ -1075,14 +1097,15 @@ module.exports = async function handler(req, res) {
       respuesta = 'Envíame un mensaje o una nota de voz.';
     }
 
-    await sendTwilio(from, respuesta);
-    return twimlOk(res);
+    await enviarWa(from, respuesta);
+    return;
   } catch (e) {
     console.error('[whatsapp] error:', e.message, e.stack);
-    await sendTwilio(from, '⚠️ Hubo un error procesando tu mensaje.');
-    return twimlOk(res);
+    await enviarWa(from, '⚠️ Hubo un error procesando tu mensaje.');
   }
-};
+}
+
+module.exports.atenderMensaje = atenderMensaje;
 
 // ─── Dispatcher para flujos de pagos / multi-turno ───────────────
 // Devuelve la respuesta a enviar (string), o null si no aplica
@@ -1357,8 +1380,10 @@ async function aplicarRespuestaEvento(userId, eventId, titulo, num) {
 // ─── Ventana de 24 h de WhatsApp ────────────────────────────────
 // Fuera de ella Twilio rechaza (63016) todo mensaje que no sea plantilla. El cron manda
 // "Responde cualquier cosa…" unas 22 h después del último mensaje (api/reminders-cron.js).
-async function marcarEntrante(userId) {
-  const { error } = await supabase.from('profiles').update({ whatsapp_ultimo_entrante_at: new Date().toISOString() }).eq('id', userId);
+// Cada número tiene su propia ventana: la de Twilio y la de Meta se guardan aparte.
+async function marcarEntrante(userId, from) {
+  const columna = esCanalMeta(from) ? 'whatsapp_meta_entrante_at' : 'whatsapp_ultimo_entrante_at';
+  const { error } = await supabase.from('profiles').update({ [columna]: new Date().toISOString() }).eq('id', userId);
   if (error) console.warn('[whatsapp] marcar entrante:', error.message);
 }
 // ¿Lo último que le mandamos fue el recordatorio de la ventana, y no ha escrito desde entonces?
@@ -1382,8 +1407,10 @@ function depsAvisos(phone) {
     textoCitado
   };
 }
-// El texto de un mensaje del bot por su SID (respuesta citada que no está entre los avisos).
+// El texto de un mensaje del bot por su SID o id de Meta (respuesta citada que no está entre los avisos).
+// En Meta no se puede releer un mensaje: su texto se guardó al enviarlo (whatsapp_salientes).
 async function textoCitado(sid) {
+  if (/^wamid\./.test(String(sid))) return Meta.textoSaliente(sid);
   if (!TWILIO_SID || !TWILIO_TOKEN || !/^(SM|MM)[0-9a-f]{32}$/i.test(String(sid))) return null;
   try {
     const auth = Buffer.from(`${TWILIO_SID}:${TWILIO_TOKEN}`).toString('base64');
@@ -1393,7 +1420,7 @@ async function textoCitado(sid) {
   } catch (e) { console.warn('[whatsapp] texto citado:', e.message); return null; }
 }
 async function enviarAviso(userId, phone, from, entrada, r) {
-  const sid = await sendTwilio(from, r.texto);
+  const sid = await enviarWa(from, r.texto);
   if (r.dudaId) await Avisos.guardarSidPregunta(r.dudaId, sid);
   // Las preguntas se siguen por su duda guardada; en la charla se confundirían con las de Ana.
   if (!r.texto.includes('?')) await guardarTurno(userId, phone, entrada.trim(), r.texto);

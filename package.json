@@ -17,10 +17,12 @@
     "probar-sw-compartir": "node pruebas/probar-sw-compartir.js",
     "probar-rutinas": "node pruebas/probar-rutinas.js",
     "probar-avisos": "node pruebas/probar-avisos.js",
-    "probar-push": "node pruebas/probar-push.js"
+    "probar-push": "node pruebas/probar-push.js",
+    "probar-wa-meta": "node pruebas/probar-wa-meta.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",
+    "@vercel/functions": "^3.12.1",
     "web-push": "^3.6.7",
     "ws": "^8.18.0"
   }
