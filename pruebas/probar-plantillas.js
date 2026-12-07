@@ -93,10 +93,10 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
     assert.deepStrictEqual(p.datos, ['Mamá']);
     assert.strictEqual(p.url, '573001112233?text=Feliz%20d%C3%ADa');
   });
-  await prueba('mensaje programado sin número del contacto → avisos pendientes', () => {
+  await prueba('mensaje programado sin número del contacto → recordatorio con el aviso completo', () => {
     const p = P.plantillaPara(envio({ tipo: 'mensaje_programado', mensaje: '⏰ *Hora de escribirle a Mamá*\n\nYa no tengo su número.' }));
-    assert.strictEqual(p.nombre, 'kontrol_avisos_cuenta');
-    assert.deepStrictEqual(p.datos, ['un aviso', 'Hora de escribirle a Mamá']);
+    assert.strictEqual(p.nombre, 'kontrol_recordatorio');
+    assert.deepStrictEqual(p.datos, ['*Hora de escribirle a Mamá* · Ya no tengo su número.']);
   });
   await prueba('resumen de las 8 pm en una línea', () => {
     const p = P.plantillaPara(envio({ tipo: 'rutina_resumen', mensaje: '🌙 Te falta marcar hoy:\n• Gimnasio\n• Leer\n\nResponde de una vez, por ejemplo: A1 B2' }));
@@ -104,18 +104,19 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
     sinSaltos(p);
     assert.strictEqual(p.datos[0], 'Te falta marcar hoy: Gimnasio · Leer · Responde de una vez, por ejemplo: A1 B2');
   });
-  await prueba('varios avisos juntos o atrasados → "3 avisos" y de qué son, con Ver avisos', () => {
-    const p = P.plantillaPara({ alertas: [{ tipo: 'rutina_aviso' }, { tipo: 'pago_recordatorio' }], texto: 'Tenías 3 avisos…', grupo: [{ nombre: 'Gimnasio' }, { nombre: 'Internet' }, { nombre: 'Leer' }] });
-    assert.deepStrictEqual(p, { nombre: 'kontrol_avisos_cuenta', datos: ['3 avisos', 'Gimnasio, Internet, Leer'], ver: true });
+  await prueba('varios avisos juntos o atrasados → recordatorio con el texto completo y sus letras', () => {
+    const texto = '🔔 Tenías 2 avisos pendientes:\nA. Gimnasio\nB. Internet por $ 95.000, vence hoy\n\nResponde con la letra y el número, por ejemplo: A1 B2';
+    const p = P.plantillaPara({ alertas: [{ tipo: 'rutina_aviso' }, { tipo: 'pago_recordatorio' }], grupo: [{ nombre: 'Gimnasio' }, { nombre: 'Internet' }] }, texto);
+    assert.strictEqual(p.nombre, 'kontrol_recordatorio');
+    sinSaltos(p);
+    assert.strictEqual(p.datos[0], 'Tenías 2 avisos pendientes: A. Gimnasio · B. Internet por $ 95.000, vence hoy · Responde con la letra y el número, por ejemplo: A1 B2');
   });
-  await prueba('otro tipo (límite de pago) → "un aviso" con su primera línea, sin emoji ni asteriscos', () => {
+  await prueba('otro tipo (límite de pago) → recordatorio con el aviso, sin el emoji inicial', () => {
     const p = P.plantillaPara(envio({ tipo: 'limite_pago', mensaje: '⚠️ *Llevas el 80 % de tu límite* de tarjeta\nDetalle' }));
-    assert.deepStrictEqual(p.datos, ['un aviso', 'Llevas el 80 % de tu límite de tarjeta']);
+    assert.deepStrictEqual(p, { nombre: 'kontrol_recordatorio', datos: ['*Llevas el 80 % de tu límite* de tarjeta · Detalle'] });
   });
-  await prueba('de qué son: sin nada que nombrar dice "tus recordatorios"; muy largo se corta', () => {
-    assert.strictEqual(P.plantillaPara({ alertas: [{}, {}] }).datos[1], 'tus recordatorios');
-    const largo = P.plantillaPara({ alertas: [{}, {}], grupo: Array.from({ length: 40 }, (_, i) => ({ nombre: 'Rutina número ' + i })) });
-    assert.ok(largo.datos[1].length <= 150);
+  await prueba('sin texto no manda un dato vacío (Meta lo rechaza)', () => {
+    assert.deepStrictEqual(P.plantillaPara({ alertas: [{}, {}] }).datos, ['tienes un aviso pendiente']);
   });
 
   console.log('2. Datos y definiciones');
@@ -138,11 +139,13 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
       assert.strictEqual(d.components[0].example.body_text[0].length, vars, n + ': ejemplos');
     }
   });
-  await prueba('envío: botón de enlace y botón Ver avisos', () => {
+  await prueba('envío: botón de enlace; sin botón cuando no lleva enlace', () => {
     const url = P.componentesDeEnvio({ datos: ['Mamá'], url: '57300?text=Hola' });
     assert.deepStrictEqual(url[1], { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: '57300?text=Hola' }] });
-    const ver = P.componentesDeEnvio({ datos: ['un aviso'], ver: true });
-    assert.strictEqual(ver[1].parameters[0].payload, P.BOTON_VER);
+    assert.strictEqual(P.componentesDeEnvio({ datos: ['Gimnasio'] }).length, 1);
+  });
+  await prueba('ninguna plantilla anuncia avisos para ir a verlos (Meta lo clasifica como marketing)', () => {
+    for (const [n, p] of Object.entries(P.PLANTILLAS)) assert.ok(!/ver avisos|sin revisar/i.test(p.cuerpo) && !p.botonRespuesta, n);
   });
 
   await prueba('botón del mensaje programado: enlace de Kontrol, no wa.me (Meta lo prohíbe)', () => {
