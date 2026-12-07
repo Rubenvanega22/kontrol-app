@@ -42,6 +42,19 @@ module.exports = async function handler(req, res) {
   const waba = soloId(req.query?.waba);
   try {
     if (paso === 'token') return res.json(await pasoToken());
+    // Diagnóstico: qué puede leer el token (cuenta, números, app, usuario). Errores tal cual.
+    if (paso === 'diagnostico') {
+      const w = soloId(req.query?.waba);
+      const app = soloId(req.query?.app);
+      const leer = async (ruta) => { const r = await llamarGraph(ruta); return r.ok ? r.datos : { error: errorDe(r.datos) }; };
+      return res.json({
+        usuario: await leer('me?fields=id,name'),
+        cuenta: w ? await leer(`${w}?fields=id,name,owner_business_info,account_review_status`) : null,
+        numeros_de_la_cuenta: w ? await leer(`${w}/phone_numbers?fields=id,display_phone_number,status`) : null,
+        app: app ? await leer(`${app}?fields=id,name,link`) : null,
+        app_negocio: app ? await leer(`${app}?fields=business`) : null
+      });
+    }
     // Cuentas de WhatsApp del portafolio (propias y de clientes) y sus números.
     if (paso === 'cuentas') {
       const negocio = soloId(req.query?.negocio);
