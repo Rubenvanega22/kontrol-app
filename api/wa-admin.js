@@ -3,6 +3,7 @@
 // Nunca devuelve el token, el secreto de la app ni el PIN. Se borra al terminar la conexión.
 //
 //   ?paso=token            el token funciona: app, permisos, cuentas de WhatsApp y el número
+//   ?paso=cuentas&negocio=ID cuentas de WhatsApp del portafolio y sus números
 //   ?paso=apps&waba=ID     apps suscritas a la cuenta de WhatsApp
 //   ?paso=registrar        registra el número con WA_PIN (verificación en dos pasos)
 //   ?paso=suscribir&waba=ID suscribe la app de este token a la cuenta de WhatsApp
@@ -41,6 +42,17 @@ module.exports = async function handler(req, res) {
   const waba = soloId(req.query?.waba);
   try {
     if (paso === 'token') return res.json(await pasoToken());
+    // Cuentas de WhatsApp del portafolio (propias y de clientes) y sus números.
+    if (paso === 'cuentas') {
+      const negocio = soloId(req.query?.negocio);
+      if (!negocio) return res.status(400).json({ error: 'Falta negocio' });
+      const salida = {};
+      for (const tipo of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+        const r = await llamarGraph(`${negocio}/${tipo}?fields=id,name,phone_numbers{id,display_phone_number,verified_name,status}`);
+        salida[tipo] = r.ok ? r.datos?.data : { error: errorDe(r.datos) };
+      }
+      return res.json(salida);
+    }
     if (paso === 'registrar') {
       const pin = String(process.env.WA_PIN || '');
       if (!/^\d{6}$/.test(pin)) return res.status(500).json({ error: 'WA_PIN falta o no es de 6 números' });
