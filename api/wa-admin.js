@@ -12,7 +12,10 @@ const { esSistema } = require('../lib/auth');
 const { llamarGraph, PHONE_ID } = require('../lib/wa-meta');
 
 const soloId = (v) => /^\d{5,25}$/.test(String(v || '')) ? String(v) : null;
-const errorDe = (d) => d?.error ? { code: d.error.code, subcode: d.error.error_subcode, tipo: d.error.type, mensaje: d.error.message } : null;
+const errorDe = (d) => d?.error ? {
+  code: d.error.code, subcode: d.error.error_subcode, tipo: d.error.type, mensaje: d.error.message,
+  detalle: d.error.error_data?.details || d.error.error_user_msg || d.error.error_user_title || undefined
+} : null;
 
 async function pasoToken() {
   const token = process.env.WA_TOKEN;
