@@ -137,6 +137,21 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
     assert.strictEqual(ver[1].parameters[0].payload, P.BOTON_VER);
   });
 
+  await prueba('botón del mensaje programado: enlace de Kontrol, no wa.me (Meta lo prohíbe)', () => {
+    const b = P.definicion('kontrol_mensaje_programado').components[1].buttons[0];
+    assert.strictEqual(b.url, 'https://kontrol-app-eight.vercel.app/m/{{1}}');
+    assert.ok(!b.example[0].includes('wa.me'));
+  });
+  await prueba('/m/ redirige al chat con el mensaje; número inválido → 400', () => {
+    const abrir = require('../api/abrir-chat');
+    const res = () => ({ statusCode: 0, h: {}, setHeader(k, v) { this.h[k] = v; }, end() {} });
+    const r1 = res(); abrir({ query: { n: '573001112233', text: 'Feliz día' } }, r1);
+    assert.strictEqual(r1.statusCode, 302);
+    assert.strictEqual(r1.h.Location, 'https://wa.me/573001112233?text=Feliz%20d%C3%ADa');
+    const r2 = res(); abrir({ query: { n: 'evil.com' } }, r2);
+    assert.strictEqual(r2.statusCode, 400);
+  });
+
   console.log('3. Normal o plantilla');
   const aviso = { tipo: 'rutina_aviso', mensaje: '⏰ Es hora de *Gimnasio*', items: [{ tipo: 'rutina', nombre: 'Gimnasio' }] };
   await prueba('escribió hace 2 h → mensaje normal', async () => {

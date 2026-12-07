@@ -28,6 +28,7 @@
       "dest": "/icono-$1.png",
       "headers": { "Cache-Control": "public, max-age=86400" }
     },
+    { "src": "/m/([0-9]{8,15})", "dest": "/api/abrir-chat?n=$1" },
     { "src": "/privacidad/?", "dest": "/privacidad.html", "headers": { "Cache-Control": "public, max-age=0, must-revalidate" } },
     { "src": "/compartir-contacto", "methods": ["POST"], "dest": "/api/compartir-contacto" },
     {
