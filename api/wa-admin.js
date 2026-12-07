@@ -115,6 +115,14 @@ module.exports = async function handler(req, res) {
       }
       return res.json(resultado);
     }
+    // Borra una plantilla de Kontrol por nombre (la versión vieja que Meta pasó a marketing).
+    if (paso === 'borrar_plantilla') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Usa POST' });
+      const nombre = String(req.query?.nombre || '');
+      if (!/^kontrol_[a-z_]+$/.test(nombre) || PLANTILLAS[nombre]) return res.status(400).json({ error: 'Solo plantillas viejas de Kontrol' });
+      const r = await llamarGraph(`${waba}/message_templates?name=${encodeURIComponent(nombre)}`, { method: 'DELETE' });
+      return res.json({ ok: r.ok, respuesta: r.datos, error: errorDe(r.datos) });
+    }
     if (paso === 'pago') {
       const salud = await llamarGraph(`${waba}?fields=health_status,account_review_status,business_verification_status,currency,timezone_id`);
       const fondos = await llamarGraph(`${waba}?fields=primary_funding_id`);

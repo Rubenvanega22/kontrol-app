@@ -95,7 +95,8 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
   });
   await prueba('mensaje programado sin número del contacto → avisos pendientes', () => {
     const p = P.plantillaPara(envio({ tipo: 'mensaje_programado', mensaje: '⏰ *Hora de escribirle a Mamá*\n\nYa no tengo su número.' }));
-    assert.strictEqual(p.nombre, 'kontrol_avisos_pendientes');
+    assert.strictEqual(p.nombre, 'kontrol_avisos_cuenta');
+    assert.deepStrictEqual(p.datos, ['un aviso', 'Hora de escribirle a Mamá']);
   });
   await prueba('resumen de las 8 pm en una línea', () => {
     const p = P.plantillaPara(envio({ tipo: 'rutina_resumen', mensaje: '🌙 Te falta marcar hoy:\n• Gimnasio\n• Leer\n\nResponde de una vez, por ejemplo: A1 B2' }));
@@ -103,13 +104,18 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
     sinSaltos(p);
     assert.strictEqual(p.datos[0], 'Te falta marcar hoy: Gimnasio · Leer · Responde de una vez, por ejemplo: A1 B2');
   });
-  await prueba('varios avisos juntos o atrasados → "3 avisos" con Ver avisos', () => {
-    const p = P.plantillaPara({ alertas: [{ tipo: 'rutina_aviso' }, { tipo: 'pago_recordatorio' }], texto: 'Tenías 3 avisos…', grupo: [{}, {}, {}] });
-    assert.deepStrictEqual(p, { nombre: 'kontrol_avisos_pendientes', datos: ['3 avisos'], ver: true });
+  await prueba('varios avisos juntos o atrasados → "3 avisos" y de qué son, con Ver avisos', () => {
+    const p = P.plantillaPara({ alertas: [{ tipo: 'rutina_aviso' }, { tipo: 'pago_recordatorio' }], texto: 'Tenías 3 avisos…', grupo: [{ nombre: 'Gimnasio' }, { nombre: 'Internet' }, { nombre: 'Leer' }] });
+    assert.deepStrictEqual(p, { nombre: 'kontrol_avisos_cuenta', datos: ['3 avisos', 'Gimnasio, Internet, Leer'], ver: true });
   });
-  await prueba('otro tipo (límite de pago) → "un aviso"', () => {
-    const p = P.plantillaPara(envio({ tipo: 'limite_pago', mensaje: 'Llevas el 80 % de tu límite' }));
-    assert.deepStrictEqual(p.datos, ['un aviso']);
+  await prueba('otro tipo (límite de pago) → "un aviso" con su primera línea, sin emoji ni asteriscos', () => {
+    const p = P.plantillaPara(envio({ tipo: 'limite_pago', mensaje: '⚠️ *Llevas el 80 % de tu límite* de tarjeta\nDetalle' }));
+    assert.deepStrictEqual(p.datos, ['un aviso', 'Llevas el 80 % de tu límite de tarjeta']);
+  });
+  await prueba('de qué son: sin nada que nombrar dice "tus recordatorios"; muy largo se corta', () => {
+    assert.strictEqual(P.plantillaPara({ alertas: [{}, {}] }).datos[1], 'tus recordatorios');
+    const largo = P.plantillaPara({ alertas: [{}, {}], grupo: Array.from({ length: 40 }, (_, i) => ({ nombre: 'Rutina número ' + i })) });
+    assert.ok(largo.datos[1].length <= 150);
   });
 
   console.log('2. Datos y definiciones');
