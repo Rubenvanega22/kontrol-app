@@ -30,7 +30,7 @@ async function pasoToken() {
   const numero = await llamarGraph(`${PHONE_ID()}?fields=id,display_phone_number,verified_name,status,code_verification_status,name_status,quality_rating,platform_type,throughput`);
   return {
     token_valido: !!d.is_valid, app_id: d.app_id, tipo: d.type, caduca: d.expires_at === 0 ? 'nunca' : d.expires_at,
-    permisos: d.scopes, error_token: errorDe(dbg.datos), cuentas_whatsapp: cuentas,
+    permisos: d.scopes, permisos_por_activo: d.granular_scopes, error_token: errorDe(dbg.datos), cuentas_whatsapp: cuentas,
     numero_kontrol: numero.datos?.error ? { error: errorDe(numero.datos) } : numero.datos
   };
 }
