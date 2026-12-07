@@ -125,7 +125,9 @@ const envio = (a, extra = {}) => ({ alertas: [a], texto: null, grupo: null, ...e
       const d = P.definicion(n);
       assert.strictEqual(d.category, 'UTILITY'); assert.strictEqual(d.language, 'es');
       const cuerpo = d.components[0].text;
-      assert.ok(!cuerpo.startsWith('{{') && !cuerpo.trimEnd().endsWith('}}'), n + ': empieza o termina en variable');
+      // Meta cuenta "{{1}}." como terminar en variable: la puntuación no basta.
+      const sinPuntuacion = cuerpo.replace(/[\s.,;:!?¡¿]+$/, '').replace(/^[\s¡¿]+/, '');
+      assert.ok(!sinPuntuacion.startsWith('{{') && !sinPuntuacion.endsWith('}}'), n + ': empieza o termina en variable');
       const vars = (cuerpo.match(/\{\{\d\}\}/g) || []).length;
       assert.strictEqual(d.components[0].example.body_text[0].length, vars, n + ': ejemplos');
     }
