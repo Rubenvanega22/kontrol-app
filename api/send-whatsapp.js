@@ -1,12 +1,34 @@
 // /api/send-whatsapp.js
 // Envía alertas WhatsApp pendientes
 // Se llama desde reminders-cron o manualmente
+//
+// Canal: quien ya le escribió al número de Meta (profiles.whatsapp_meta_entrante_at) recibe
+// sus avisos por Meta: mensaje normal dentro de las 24 h y plantilla fuera (lib/wa-plantillas.js).
+// Si Meta rechaza el normal por estar fuera de la ventana, sale enseguida como plantilla.
+// Los demás siguen por el sandbox de Twilio, como antes.
 
 const supabase = require('../lib/supabase');
 const { esSistema } = require('../lib/auth');
 const { STATUS_URL, MAX_INTENTOS } = require('../lib/whatsapp-estado');
 const { armarEnvios } = require('../lib/avisos-flujo');
 const { pushDeAvisos } = require('../lib/push');
+const Meta = require('../lib/wa-meta');
+const { plantillaPara } = require('../lib/wa-plantillas');
+
+// Avisos propios del sandbox de Twilio: no van por Meta.
+const SOLO_TWILIO = new Set(['renovacion_prueba', 'ventana_recordatorio']);
+
+// Un envío por Meta. Devuelve el id del mensaje o null.
+async function enviarPorMeta(envio, texto, telefono, entranteAt) {
+  if (Meta.ventanaAbierta(entranteAt)) {
+    const r = await Meta.enviarTexto(telefono, texto, { detalle: true });
+    if (r.id) return r.id;
+    if (r.codigo !== Meta.FUERA_DE_VENTANA) return null;
+  }
+  const p = plantillaPara(envio, texto);
+  const r = await Meta.enviarPlantilla(telefono, p, texto);
+  return r.id;
+}
 
 const UNA_HORA = 3600 * 1000;
 
@@ -43,11 +65,16 @@ module.exports = async function handler(req, res) {
     // Con el sandbox vencido, enviar solo gastaría cupo: el aviso espera a que renueve.
     const telefonos = [...new Set(alertas.map(a => a.telefono).filter(Boolean))];
     const { data: perfiles } = telefonos.length
-      ? await supabase.from('profiles').select('id, telefono, whatsapp_vencido_at, push_siempre').in('telefono', telefonos)
+      ? await supabase.from('profiles').select('id, telefono, whatsapp_vencido_at, push_siempre, whatsapp_meta_entrante_at').in('telefono', telefonos)
       : { data: [] };
     const vencidos = new Set((perfiles || []).filter(p => p.whatsapp_vencido_at).map(p => p.telefono));
     const userPorTel = Object.fromEntries((perfiles || []).map(p => [p.telefono, p.id]));
     const pushSiempre = new Set((perfiles || []).filter(p => p.push_siempre).map(p => p.telefono));
+    // Ya usa el número de Meta: allá van sus avisos (el sandbox vencido no lo frena).
+    const entranteMeta = Meta.metaActivo()
+      ? Object.fromEntries((perfiles || []).filter(p => p.whatsapp_meta_entrante_at).map(p => [p.telefono, p.whatsapp_meta_entrante_at]))
+      : {};
+    const porMeta = (a) => !!entranteMeta[a.telefono] && !SOLO_TWILIO.has(a.tipo);
     const porPush = [], tambienPush = [];
 
     let enviadas = 0, enEspera = 0;
@@ -57,7 +84,12 @@ module.exports = async function handler(req, res) {
       const telefono = alerta.telefono || cfg.whatsapp_numero;
       if (!telefono) continue;
 
-      if (vencidos.has(telefono) && alerta.tipo !== 'renovacion_prueba') {
+      // El recordatorio de la ventana del sandbox no le sirve a quien ya está en Meta.
+      if (entranteMeta[telefono] && alerta.tipo === 'ventana_recordatorio') {
+        await supabase.from('whatsapp_alerts').update({ estado: 'descartado' }).eq('id', alerta.id).eq('estado', 'pendiente');
+        continue;
+      }
+      if (vencidos.has(telefono) && !entranteMeta[telefono] && alerta.tipo !== 'renovacion_prueba') {
         await supabase.from('whatsapp_alerts').update({ estado: 'en_espera' }).eq('id', alerta.id).eq('estado', 'pendiente');
         enEspera++;
         porPush.push(alerta);  // con el sandbox vencido, la push es la que avisa
@@ -86,14 +118,17 @@ module.exports = async function handler(req, res) {
       }
       const texto = envio.texto || textoAviso(primera);
       let sid = null, exito = false;
-      if (process.env.TWILIO_ACCOUNT_SID) {
+      if (porMeta(primera)) {
+        sid = await enviarPorMeta(envio, texto, primera.telefono, entranteMeta[primera.telefono]);
+        exito = !!sid;
+      } else if (process.env.TWILIO_ACCOUNT_SID) {
         sid = await enviarTwilio(texto, primera.telefono);
         exito = !!sid;
       } else if (process.env.MANYCHAT_API_KEY) {
         exito = await enviarManyChat(texto, primera.telefono, cfg);
       }
 
-      // "Aceptado" no es "entregado": el resultado final llega a /api/twilio-status, que
+      // "Aceptado" no es "entregado": el resultado final llega a /api/twilio-status (o /api/wa-meta), que
       // lo devuelve a no enviado si falla. El filtro no pisa un callback que ya llegó.
       // El sid queda en cada aviso del mensaje: así una respuesta citada sabe a cuál va.
       for (const alerta of envio.alertas) {
@@ -177,3 +212,5 @@ async function enviarManyChat(mensaje, telefono, cfg) {
     return false;
   }
 }
+
+module.exports.enviarPorMeta = enviarPorMeta;

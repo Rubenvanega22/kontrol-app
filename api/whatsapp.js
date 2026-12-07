@@ -40,6 +40,7 @@ const {
 const { responderRutina, crearRutina, ESPERAS: RUTINA_ESPERAS, ESPERA_HORA: RUTINA_HORA } = require('../lib/rutinas-flujo');
 const Avisos = require('../lib/avisos-flujo');
 const Meta = require('../lib/wa-meta');
+const { BOTON_VER } = require('../lib/wa-plantillas');
 
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN;
@@ -972,6 +973,12 @@ async function atenderMensaje(m) {
   await marcarEntrante(usuario.id, from);
 
   try {
+    // Botón "Ver avisos" de la plantilla de avisos pendientes: el texto completo.
+    if (esCanalMeta(from) && (m.botonPayload === BOTON_VER || /^ver avisos$/i.test(text))) {
+      await verAvisos(phone, from, citadoSid);
+      return;
+    }
+
     // Respuesta al "Responde cualquier cosa para seguir recibiendo tus avisos": solo se agradece.
     if (text && numMedia === 0 && await respondeVentana(phone, text, entranteAntes)) {
       await enviarWa(from, '👍 Listo, mañana te siguen llegando tus avisos por WhatsApp.');
@@ -1106,6 +1113,25 @@ async function atenderMensaje(m) {
 }
 
 module.exports.atenderMensaje = atenderMensaje;
+
+// ─── "Ver avisos" (plantilla kontrol_avisos_pendientes) ────────────
+// Manda el aviso completo que la plantilla anunciaba. Los avisos pasan a apuntar al mensaje
+// nuevo: la respuesta citada a ese mensaje (o a la plantilla) los sigue encontrando.
+async function verAvisos(phone, from, citadoSid) {
+  let plantillaId = null, texto = null;
+  const citado = citadoSid ? await Meta.saliente(citadoSid) : null;
+  if (citado?.plantilla === 'kontrol_avisos_pendientes' && citado.texto) { plantillaId = citadoSid; texto = citado.texto; }
+  else {
+    const ultima = await Meta.ultimaConVer(phone);
+    if (ultima) { plantillaId = ultima.wamid; texto = ultima.texto; }
+  }
+  if (!texto) { await enviarWa(from, '👍 No tienes avisos pendientes por ver.'); return; }
+  const nuevo = await enviarWa(from, texto);
+  if (nuevo) {
+    const { error } = await supabase.from('whatsapp_alerts').update({ twilio_sid: nuevo }).eq('twilio_sid', plantillaId);
+    if (error) console.warn('[whatsapp] ver avisos:', error.message);
+  }
+}
 
 // ─── Dispatcher para flujos de pagos / multi-turno ───────────────
 // Devuelve la respuesta a enviar (string), o null si no aplica

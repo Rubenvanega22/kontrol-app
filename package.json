@@ -18,7 +18,8 @@
     "probar-rutinas": "node pruebas/probar-rutinas.js",
     "probar-avisos": "node pruebas/probar-avisos.js",
     "probar-push": "node pruebas/probar-push.js",
-    "probar-wa-meta": "node pruebas/probar-wa-meta.js"
+    "probar-wa-meta": "node pruebas/probar-wa-meta.js",
+    "probar-plantillas": "node pruebas/probar-plantillas.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

@@ -8165,6 +8165,8 @@ function estadoWhatsApp(){
   const confirmando = !!(vencidoAt && renovado && new Date(renovado) > new Date(vencidoAt));
   // Sin teléfono no usa el bot: no hay nada que renovar.
   if(!currentProfile?.telefono) return { clase:'sin', corto:'Agrega tu número', texto:'' };
+  // Ya le escribió al número nuevo (Meta): sus avisos llegan siempre, sin renovar ni ventana de 24 h.
+  if(currentProfile?.whatsapp_meta_entrante_at) return { clase:'ok', corto:'Activo', largo:'Activo con el número nuevo de Kontrol', texto:'' };
   if(confirmando) return { clase:'mal', corto:'Confirmando…', texto:'Toca enviar en WhatsApp. Estamos confirmando tu renovación…' };
   // Lo confirmó Twilio: un aviso no se pudo entregar. Se quita cuando llegue un mensaje.
   if(vencidoAt) return { clase:'venc', corto:'Vencido', texto:'Tu WhatsApp venció y tienes avisos sin entregar: renuévalo', vencido:true };
@@ -8255,7 +8257,7 @@ async function renovarWhatsApp(){
 // Al volver a la app trae la fecha (pudo renovar en otro aparato) y recalcula el aviso.
 async function revisarRenovacionWhatsApp(){
   if(document.visibilityState !== 'visible' || !currentUser) return;
-  const { data, error } = await supa.from('profiles').select('whatsapp_renovado_at, whatsapp_vencido_at, whatsapp_ultimo_entrante_at, telefono').eq('id', currentUser.id).single();
+  const { data, error } = await supa.from('profiles').select('whatsapp_renovado_at, whatsapp_vencido_at, whatsapp_ultimo_entrante_at, whatsapp_meta_entrante_at, telefono').eq('id', currentUser.id).single();
   if(!error && data) currentProfile = { ...(currentProfile||{}), ...data };
   actualizarAvisoWhatsApp();
 }

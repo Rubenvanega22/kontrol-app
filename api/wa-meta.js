@@ -10,6 +10,9 @@
 const { waitUntil } = require('@vercel/functions');
 const Meta = require('../lib/wa-meta');
 const { atenderMensaje } = require('./whatsapp');
+const supabase = require('../lib/supabase');
+const { plantillaPara } = require('../lib/wa-plantillas');
+const { pushDeAvisos } = require('../lib/push');
 
 async function cuerpoCrudo(req) {
   const partes = [];
@@ -23,16 +26,54 @@ async function procesar(mensajes, estados) {
     try { await atenderMensaje(m); }
     catch (e) { console.error('[wa-meta] atender:', e.message, e.stack); }
   }
-  // Por ahora solo se registran los fallos; los avisos los atiende la fase 2.
   for (const s of estados) {
-    if (s.status === 'failed') {
-      const err = (s.errors || [])[0] || {};
-      console.warn('[wa-meta] no entregado, código', err.code, err.title || '');
-    }
+    try { await atenderEstado(s); }
+    catch (e) { console.error('[wa-meta] estado:', e.message); }
   }
 }
 
-module.exports = async function handler(req, res) {
+// Estado de entrega de un mensaje del bot. Solo importan los avisos (whatsapp_alerts.twilio_sid
+// guarda el id de Meta). Entregado/leído → 'entregado'. Fallido por estar fuera de las 24 h
+// (131047) siendo mensaje normal → se reenvía como plantilla. Otro fallo → notificación.
+async function atenderEstado(s) {
+  if (!['delivered', 'read', 'failed'].includes(s.status) || !s.id) return;
+  const buscar = () => supabase.from('whatsapp_alerts')
+    .select('id, tipo, mensaje, items, grupo, telefono, estado, created_at').eq('twilio_sid', s.id);
+  let { data: filas, error } = await buscar();
+  // Un fallo puede llegar antes de que send-whatsapp guarde el id: se espera un momento.
+  if (!error && !filas?.length && s.status === 'failed') {
+    await new Promise(r => setTimeout(r, 1500));
+    ({ data: filas, error } = await buscar());
+  }
+  if (error) { console.error('[wa-meta] buscar aviso:', error.message); return; }
+  if (!filas?.length) return; // respuesta del bot, no un aviso
+
+  if (s.status !== 'failed') {
+    await supabase.from('whatsapp_alerts').update({ estado: 'entregado', enviado: true, error_code: null })
+      .eq('twilio_sid', s.id).neq('estado', 'entregado');
+    return;
+  }
+
+  const codigo = String((s.errors || [])[0]?.code || '');
+  if (codigo === Meta.FUERA_DE_VENTANA) {
+    const guardado = await Meta.saliente(s.id);
+    if (guardado && !guardado.plantilla) {
+      const texto = guardado.texto || filas[0].mensaje;
+      const p = plantillaPara({ alertas: filas, grupo: filas[0].grupo }, texto);
+      const r = await Meta.enviarPlantilla(filas[0].telefono, p, texto);
+      if (r.id) {
+        await supabase.from('whatsapp_alerts').update({ twilio_sid: r.id, estado: 'aceptado' }).eq('twilio_sid', s.id);
+        console.log('[wa-meta] fuera de las 24 h: reenviado como', p.nombre);
+        return;
+      }
+    }
+  }
+  await supabase.from('whatsapp_alerts').update({ estado: 'fallido', enviado: false, error_code: codigo || null }).eq('twilio_sid', s.id);
+  const n = await pushDeAvisos(filas).catch(e => { console.error('[wa-meta] push:', e.message); return 0; });
+  console.warn('[wa-meta] aviso no entregado, código', codigo, 'por push:', n);
+}
+
+async function handler(req, res) {
   if (req.method === 'GET') {
     const q = req.query || {};
     const token = process.env.WA_VERIFY_TOKEN;
@@ -60,4 +101,7 @@ module.exports = async function handler(req, res) {
   if (ajenos) console.log('[wa-meta] de otro número, se ignoran:', ajenos);
   if (mensajes.length || estados.length) waitUntil(procesar(mensajes, estados));
   return res.status(200).end();
-};
+}
+
+module.exports = handler;
+module.exports.atenderEstado = atenderEstado;

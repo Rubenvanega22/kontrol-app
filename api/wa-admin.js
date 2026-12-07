@@ -8,8 +8,12 @@
 //   ?paso=registrar        registra el número con WA_PIN (verificación en dos pasos)
 //   ?paso=suscribir&waba=ID suscribe la app de este token a la cuenta de WhatsApp
 //   ?paso=pago&waba=ID     estado de la cuenta: método de pago y si puede enviar
+//   ?paso=plantillas&waba=ID         estado de las plantillas de Kontrol
+//   ?paso=crear_plantillas&waba=ID   crea las que falten (POST); ?solo=nombre para una
+//   ?paso=editar_plantilla&waba=ID&solo=nombre  reenvía una rechazada con el texto actual (POST)
 const { esSistema } = require('../lib/auth');
 const { llamarGraph, PHONE_ID } = require('../lib/wa-meta');
+const { PLANTILLAS, definicion } = require('../lib/wa-plantillas');
 
 const soloId = (v) => /^\d{5,25}$/.test(String(v || '')) ? String(v) : null;
 const errorDe = (d) => d?.error ? {
@@ -36,6 +40,13 @@ async function pasoToken() {
     permisos: d.scopes, permisos_por_activo: d.granular_scopes, error_token: errorDe(dbg.datos), cuentas_whatsapp: cuentas,
     numero_kontrol: numero.datos?.error ? { error: errorDe(numero.datos) } : numero.datos
   };
+}
+
+async function estadoPlantillas(waba) {
+  const r = await llamarGraph(`${waba}/message_templates?fields=id,name,status,category,language,rejected_reason,quality_score&limit=100`);
+  if (!r.ok) return { error: errorDe(r.datos) };
+  const nuestras = (r.datos.data || []).filter(p => PLANTILLAS[p.name]);
+  return { plantillas: nuestras.map(p => ({ nombre: p.name, id: p.id, estado: p.status, categoria: p.category, idioma: p.language, motivo_rechazo: p.rejected_reason && p.rejected_reason !== 'NONE' ? p.rejected_reason : undefined })) };
 }
 
 module.exports = async function handler(req, res) {
@@ -84,6 +95,25 @@ module.exports = async function handler(req, res) {
       const r = await llamarGraph(`${waba}/subscribed_apps`, { method: 'POST' });
       const despues = await llamarGraph(`${waba}/subscribed_apps`);
       return res.json({ ok: r.ok, respuesta: r.datos, error: errorDe(r.datos), apps: despues.datos?.data });
+    }
+    if (paso === 'plantillas') return res.json(await estadoPlantillas(waba));
+    if (paso === 'crear_plantillas' || paso === 'editar_plantilla') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'Usa POST' });
+      const solo = req.query?.solo ? String(req.query.solo) : null;
+      if (solo && !PLANTILLAS[solo]) return res.status(400).json({ error: 'plantilla desconocida' });
+      const actuales = await estadoPlantillas(waba);
+      const resultado = {};
+      for (const nombre of solo ? [solo] : Object.keys(PLANTILLAS)) {
+        const ya = actuales.plantillas?.find(p => p.nombre === nombre);
+        if (paso === 'crear_plantillas' && ya) { resultado[nombre] = { ya_existe: ya.estado }; continue; }
+        if (paso === 'editar_plantilla' && !ya) { resultado[nombre] = { error: 'no existe' }; continue; }
+        const { name, language, ...cambios } = definicion(nombre);
+        const r = paso === 'crear_plantillas'
+          ? await llamarGraph(`${waba}/message_templates`, { method: 'POST', body: JSON.stringify(definicion(nombre)) })
+          : await llamarGraph(ya.id, { method: 'POST', body: JSON.stringify(cambios) });
+        resultado[nombre] = r.ok ? { id: r.datos.id || ya?.id, estado: r.datos.status, categoria: r.datos.category, ok: true } : { error: errorDe(r.datos) };
+      }
+      return res.json(resultado);
     }
     if (paso === 'pago') {
       const salud = await llamarGraph(`${waba}?fields=health_status,account_review_status,business_verification_status,currency,timezone_id`);

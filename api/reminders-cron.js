@@ -23,6 +23,7 @@ const {
 
 const { enlaceWa } = require('../lib/mensaje-programado');
 const { avisosDeRutinas } = require('../lib/rutinas-flujo');
+const { metaActivo } = require('../lib/wa-meta');
 
 // Los mensajes programados (events.tipo='mensaje') solo tienen su aviso a la hora exacta.
 const SIN_MENSAJES = 'tipo.is.null,tipo.neq.mensaje';
@@ -575,6 +576,7 @@ async function modoTopes() {
 // Fuera de las 24 h desde su último mensaje, Twilio rechaza los avisos (63016). Unas 22 h
 // después, si no ha vuelto a escribir, se le pide que responda cualquier cosa. Uno por día
 // como máximo; si la hora cae de noche (10 pm a 6 am Colombia), sale antes, a las 9:30 pm.
+// Solo para el sandbox: quien ya usa el número de Meta recibe sus avisos con plantillas.
 const VENTANA_MS = 24 * 3600 * 1000;
 const AVISO_VENTANA_MS = 22 * 3600 * 1000;
 const TEXTO_VENTANA = 'Responde cualquier cosa para seguir recibiendo tus avisos mañana 👍';
@@ -592,7 +594,7 @@ function horaDelAvisoVentana(ultimoMs) {
 async function modoVentana() {
   const ahora = Date.now();
   const { data, error } = await supabase.from('profiles')
-    .select('id, telefono, whatsapp_ultimo_entrante_at, whatsapp_ventana_aviso_at, whatsapp_vencido_at')
+    .select('id, telefono, whatsapp_ultimo_entrante_at, whatsapp_ventana_aviso_at, whatsapp_vencido_at, whatsapp_meta_entrante_at')
     .not('telefono', 'is', null)
     .gte('whatsapp_ultimo_entrante_at', new Date(ahora - VENTANA_MS + 10 * 60 * 1000).toISOString())
     .lte('whatsapp_ultimo_entrante_at', new Date(ahora - 12 * 3600 * 1000).toISOString());
@@ -600,6 +602,7 @@ async function modoVentana() {
   let alertas = 0;
   for (const p of data || []) {
     if (p.whatsapp_vencido_at) continue;   // con el sandbox vencido no llega nada
+    if (p.whatsapp_meta_entrante_at && metaActivo()) continue;  // en Meta no hace falta
     const ultimo = new Date(p.whatsapp_ultimo_entrante_at).getTime();
     const avisado = p.whatsapp_ventana_aviso_at ? new Date(p.whatsapp_ventana_aviso_at).getTime() : 0;
     if (avisado > ultimo || ahora - avisado < 20 * 3600 * 1000) continue;  // ya se pidió
